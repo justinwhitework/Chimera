@@ -27,15 +27,14 @@ layout(location = 1) out vec4 out_color1;
 layout(location = 2) out vec4 out_color2;
 layout(location = 3) out vec4 out_color3;
 
-vec3 apply_cotangent_normal_map(vec3 N, vec3 world_pos, vec2 uv, vec3 map_sample, float strength) {
+vec3 apply_cotangent_normal_map(
+    vec3 N, vec3 map_sample, float strength,
+    vec3 dp1, vec3 dp2, vec2 duv1, vec2 duv2
+) {
     vec3 t_n = map_sample * 2.0 - 1.0;
     t_n.xy *= strength;
     t_n = normalize(t_n);
 
-    vec3 dp1 = dFdx(world_pos);
-    vec3 dp2 = dFdy(world_pos);
-    vec2 duv1 = dFdx(uv);
-    vec2 duv2 = dFdy(uv);
     vec3 dp2perp = cross(dp2, N);
     vec3 dp1perp = cross(N, dp1);
     vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
@@ -45,12 +44,18 @@ vec3 apply_cotangent_normal_map(vec3 N, vec3 world_pos, vec2 uv, vec3 map_sample
 }
 
 void main() {
+    vec3 dp1 = dFdx(var_world_pos);
+    vec3 dp2 = dFdy(var_world_pos);
+    vec2 duv1 = dFdx(var_texcoord0);
+    vec2 duv2 = dFdy(var_texcoord0);
+
     vec4 albedo_sample = texture(tex_albedo, var_texcoord0);
     if (u_gbuffer_flags.w > 0.0 && albedo_sample.a < u_gbuffer_flags.w) {
         discard;
     }
 
     vec4 orm_sample = texture(tex_orm, var_texcoord0);
+    vec3 n_map = texture(tex_normal, var_texcoord0).xyz;
 
     vec3 N = normalize(var_world_normal);
     if (u_gbuffer_flags.x > 0.5 && !gl_FrontFacing) {
@@ -58,14 +63,13 @@ void main() {
     }
 
     if (u_gbuffer_flags.y > 0.01) {
-        vec3 n_map = texture(tex_normal, var_texcoord0).xyz;
-        N = apply_cotangent_normal_map(N, var_world_pos, var_texcoord0, n_map, u_gbuffer_flags.y);
+        N = apply_cotangent_normal_map(N, n_map, u_gbuffer_flags.y, dp1, dp2, duv1, duv2);
     }
 
     if (u_gbuffer_flags.z > 0.01) {
         vec4 proc_params = u_proc_normal_params;
         proc_params.x = (proc_params.x > 0.001) ? (proc_params.x * u_gbuffer_flags.z) : u_gbuffer_flags.z;
-        N = perturb_normal_procedural(tex_albedo, N, var_world_pos, var_texcoord0, proc_params);
+        N = perturb_normal_procedural_deriv(tex_albedo, N, var_texcoord0, proc_params, dp1, dp2, duv1, duv2);
     }
 
     vec2 motion = vec2(0.0);

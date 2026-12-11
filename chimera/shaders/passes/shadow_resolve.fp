@@ -37,15 +37,15 @@ const vec2 POISSON_8[8] = vec2[8](
 
 void main() {
     vec2 uv = var_texcoord0;
-    float center_raw_d = texture(tex_gbuffer_depth, uv).r;
+    float center_raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (center_raw_d >= 0.9999) {
         frag_color = vec4(1.0);
         return;
     }
 
     float center_d = linearize_depth(center_raw_d, u_proj_params);
-    vec3 center_N = oct_decode(texture(tex_gbuffer_normal, uv).rg);
-    vec4 center_res = texture(tex_shadow_res, uv);
+    vec3 center_N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    vec4 center_res = textureLod(tex_shadow_res, uv, 0.0);
 
     float w_center = max(center_res.b, 1.0);
     float vis_sum = center_res.r * w_center;
@@ -63,12 +63,12 @@ void main() {
         vec2 offset_uv = (rot * POISSON_8[i]) * (radius_px * ring) * inv_res;
         vec2 tap_uv = clamp(uv + offset_uv, vec2(0.001), vec2(0.999));
 
-        float tap_raw_d = texture(tex_gbuffer_depth, tap_uv).r;
+        float tap_raw_d = textureLod(tex_gbuffer_depth, tap_uv, 0.0).r;
         if (tap_raw_d >= 0.9999) continue;
 
         float tap_d = linearize_depth(tap_raw_d, u_proj_params);
-        vec3 tap_N = oct_decode(texture(tex_gbuffer_normal, tap_uv).rg);
-        vec4 tap_res = texture(tex_shadow_res, tap_uv);
+        vec3 tap_N = oct_decode(textureLod(tex_gbuffer_normal, tap_uv, 0.0).rg);
+        vec4 tap_res = textureLod(tex_shadow_res, tap_uv, 0.0);
 
         float w_d = exp(-abs(tap_d - center_d) / max(center_d * 0.08, 0.05));
         float w_n = pow(max(dot(center_N, tap_N), 0.0), 24.0);

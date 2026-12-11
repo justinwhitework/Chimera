@@ -54,11 +54,11 @@ float trace_hiz_shadow(vec3 ro_world, vec3 rd_world, int hiz_steps, float step_s
         }
 
         float ray_d = -p_view.z;
-        float hiz_min_raw = texture(tex_hiz, ray_uv).r;
+        float hiz_min_raw = textureLod(tex_hiz, ray_uv, 0.0).r;
         float hiz_min_d = linearize_depth(hiz_min_raw, u_proj_params);
 
         if (ray_d > hiz_min_d) {
-            float fine_raw = texture(tex_gbuffer_depth, ray_uv).r;
+            float fine_raw = textureLod(tex_gbuffer_depth, ray_uv, 0.0).r;
             if (fine_raw < 0.9999) {
                 float scene_d = linearize_depth(fine_raw, u_proj_params);
                 float eff_thick = thickness * (1.0 + t * 0.12);
@@ -75,15 +75,15 @@ float trace_hiz_shadow(vec3 ro_world, vec3 rd_world, int hiz_steps, float step_s
 
 void main() {
     vec2 uv = var_texcoord0;
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.9999) {
         frag_color = vec4(1.0, 1.0, 0.0, 0.0);
         return;
     }
 
-    vec4 norm_motion = texture(tex_gbuffer_normal, uv);
+    vec4 norm_motion = textureLod(tex_gbuffer_normal, uv, 0.0);
     vec3 N = oct_decode(norm_motion.rg);
-    vec4 pos_depth = texture(tex_gbuffer_pos, uv);
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     vec3 world_pos = pos_depth.rgb;
     float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
 
@@ -150,7 +150,7 @@ void main() {
     float M_new = min(M_curr, temporal_max_M);
 
     if (prev_uv.x >= 0.0 && prev_uv.x <= 1.0 && prev_uv.y >= 0.0 && prev_uv.y <= 1.0) {
-        vec4 prev_res = texture(tex_prev_shadow_res, prev_uv);
+        vec4 prev_res = textureLod(tex_prev_shadow_res, prev_uv, 0.0);
         float prev_M = prev_res.b;
         float prev_depth = prev_res.a;
         bool depth_ok = (prev_M > 0.0) && (abs(prev_depth - lin_depth) / max(lin_depth, 0.1) < 0.12);

@@ -63,7 +63,7 @@ void main() {
         return;
     }
 
-    float raw_d = texture(tex_gbuffer_depth, screen_uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, screen_uv, 0.0).r;
     float scene_dist = (raw_d >= 0.9999)
         ? t_exit
         : length(reconstruct_view_pos(screen_uv, raw_d, u_proj_params));

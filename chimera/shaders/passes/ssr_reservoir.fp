@@ -37,15 +37,15 @@ void build_basis(vec3 n, out vec3 t, out vec3 b) {
 
 void main() {
     vec2 uv = var_texcoord0;
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.9999) {
         frag_color = vec4(0.0, 0.0, -2.0, 0.0);
         return;
     }
 
-    vec4 albedo_id = texture(tex_gbuffer_albedo, uv);
+    vec4 albedo_id = textureLod(tex_gbuffer_albedo, uv, 0.0);
     int shading_id = unpack_shading_id(albedo_id.a);
-    vec4 pbr = texture(tex_gbuffer_pbr, uv);
+    vec4 pbr = textureLod(tex_gbuffer_pbr, uv, 0.0);
     float roughness = clamp(pbr.g, 0.04, 1.0);
     float max_roughness = u_ssr_budget.x;
 
@@ -64,9 +64,9 @@ void main() {
         }
     }
 
-    vec4 norm_motion = texture(tex_gbuffer_normal, uv);
+    vec4 norm_motion = textureLod(tex_gbuffer_normal, uv, 0.0);
     vec3 N = oct_decode(norm_motion.rg);
-    vec4 pos_depth = texture(tex_gbuffer_pos, uv);
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     vec3 world_pos = pos_depth.rgb;
     float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
     vec3 V = normalize(u_camera_pos.xyz - world_pos);
@@ -118,11 +118,11 @@ void main() {
         }
 
         float ray_d = -p_view.z;
-        float hiz_min_raw = texture(tex_hiz, ray_uv).r;
+        float hiz_min_raw = textureLod(tex_hiz, ray_uv, 0.0).r;
         float hiz_min_d = linearize_depth(hiz_min_raw, u_proj_params);
 
         if (ray_d > hiz_min_d) {
-            float fine_raw = texture(tex_gbuffer_depth, ray_uv).r;
+            float fine_raw = textureLod(tex_gbuffer_depth, ray_uv, 0.0).r;
             if (fine_raw < 0.9999) {
                 float scene_d = linearize_depth(fine_raw, u_proj_params);
                 float eff_thick = thickness * (1.0 + t * 0.12);
@@ -136,7 +136,7 @@ void main() {
                         float mid = 0.5 * (lo + hi);
                         vec3 mid_view = ro_view + rd_view * mid;
                         vec2 mid_uv = project_to_uv(mid_view, u_proj_params);
-                        float mid_raw = texture(tex_gbuffer_depth, clamp(mid_uv, vec2(0.001), vec2(0.999))).r;
+                        float mid_raw = textureLod(tex_gbuffer_depth, clamp(mid_uv, vec2(0.001), vec2(0.999)), 0.0).r;
                         float mid_scene_d = linearize_depth(mid_raw, u_proj_params);
                         if (-mid_view.z > mid_scene_d) {
                             hi = mid;
@@ -147,7 +147,7 @@ void main() {
                         }
                     }
 
-                    vec3 hit_N = oct_decode(texture(tex_gbuffer_normal, clamp(best_uv, vec2(0.001), vec2(0.999))).rg);
+                    vec3 hit_N = oct_decode(textureLod(tex_gbuffer_normal, clamp(best_uv, vec2(0.001), vec2(0.999)), 0.0).rg);
                     if (dot(hit_N, -R) > -0.25) {
                         hit_found = true;
                         hit_uv = best_uv;
@@ -175,7 +175,7 @@ void main() {
     vec4 out_res = hit_found ? vec4(hit_uv, hit_dist, 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
 
     if (prev_uv.x >= 0.0 && prev_uv.x <= 1.0 && prev_uv.y >= 0.0 && prev_uv.y <= 1.0) {
-        vec4 prev_res = texture(tex_prev_reservoir, prev_uv);
+        vec4 prev_res = textureLod(tex_prev_reservoir, prev_uv, 0.0);
         if (prev_res.w > 0.0 && prev_res.z >= 0.0) {
             float M_prev = min(prev_res.w, temporal_max_M);
             float M_new = min(M_prev + 1.0, temporal_max_M);

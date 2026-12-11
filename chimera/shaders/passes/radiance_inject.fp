@@ -49,7 +49,7 @@ void main() {
     vec3 vox_world = lightfield_atlas_uv_to_world(var_texcoord0);
     float vs = max(u_lum_bounds_min.w, 0.05);
 
-    vec4 prev = texture(tex_prev_voxel_rad, var_texcoord0);
+    vec4 prev = textureLod(tex_prev_voxel_rad, var_texcoord0, 0.0);
     float decay = clamp(u_inject_params.z, 0.0, 1.0);
 
     vec4 clip = u_mtx_view_proj * vec4(vox_world, 1.0);
@@ -72,14 +72,14 @@ void main() {
         return;
     }
 
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
-    vec4 gpos = texture(tex_gbuffer_pos, uv);
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
+    vec4 gpos = textureLod(tex_gbuffer_pos, uv, 0.0);
     bool has_surface = (raw_d < 0.9999) && (gpos.a > 0.001);
     float scene_z = has_surface ? gpos.a : max(u_screen_params.w, 100.0);
 
     // Case 1: Voxel coincides with visible G-Buffer surface -> inject lit surface + emissive boost
     if (has_surface && length(vox_world - gpos.xyz) <= vs * 1.15) {
-        vec3 lit_col = texture(tex_lit, uv).rgb;
+        vec3 lit_col = textureLod(tex_lit, uv, 0.0).rgb;
         float lum = luma(lit_col);
         float em_thresh = max(u_inject_params.x, 0.0);
         float em_boost = max(u_inject_params.y, 0.0);

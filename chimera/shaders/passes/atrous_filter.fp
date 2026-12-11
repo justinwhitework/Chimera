@@ -32,15 +32,15 @@ void main() {
     vec2 uv = var_texcoord0;
     vec2 texel = max(u_filter_texel.xy, vec2(1e-5));
 
-    vec4 c_val = texture(tex_input, uv);
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    vec4 c_val = textureLod(tex_input, uv, 0.0);
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.99999) {
         out_color = c_val;
         return;
     }
 
     float c_depth = linearize_depth(raw_d, u_proj_params);
-    vec3 c_norm = oct_decode(texture(tex_gbuffer_normal, uv).rg);
+    vec3 c_norm = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
     float c_luma = luma(c_val.rgb);
 
     float phi_c = max(u_filter_params.x, 1e-4);
@@ -59,13 +59,13 @@ void main() {
             }
 
             float k_w = ((dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0)) / 16.0;
-            vec4 s_val = texture(tex_input, s_uv);
-            float s_raw_d = texture(tex_gbuffer_depth, s_uv).r;
+            vec4 s_val = textureLod(tex_input, s_uv, 0.0);
+            float s_raw_d = textureLod(tex_gbuffer_depth, s_uv, 0.0).r;
             if (s_raw_d >= 0.99999) {
                 continue;
             }
 
-            vec3 s_norm = oct_decode(texture(tex_gbuffer_normal, s_uv).rg);
+            vec3 s_norm = oct_decode(textureLod(tex_gbuffer_normal, s_uv, 0.0).rg);
             float s_depth = linearize_depth(s_raw_d, u_proj_params);
 
             float w_n = pow(max(dot(c_norm, s_norm), 0.0), norm_pow);

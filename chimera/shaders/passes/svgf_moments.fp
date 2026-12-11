@@ -39,10 +39,10 @@ uniform rt_texel_ubo {
 };
 
 vec3 sample_signal_moments(vec2 uv) {
-    float sh = texture(tex_shadow, uv).r;
-    vec4 df_s = texture(tex_diffuse, uv);
+    float sh = textureLod(tex_shadow, uv, 0.0).r;
+    vec4 df_s = textureLod(tex_diffuse, uv, 0.0);
     float df = luma(df_s.rgb) + df_s.a * 0.5;
-    float sp = luma(texture(tex_specular, uv).rgb);
+    float sp = luma(textureLod(tex_specular, uv, 0.0).rgb);
     return max(vec3(sh, df, sp), vec3(0.0));
 }
 
@@ -50,9 +50,9 @@ void main() {
     vec2 uv = var_texcoord0;
     vec2 texel = max(u_rt_texel.xy, vec2(1e-5));
 
-    vec4 gpos = texture(tex_gbuffer_pos, uv);
+    vec4 gpos = textureLod(tex_gbuffer_pos, uv, 0.0);
     float curr_depth = gpos.a;
-    vec4 gnorm = texture(tex_gbuffer_normal, uv);
+    vec4 gnorm = textureLod(tex_gbuffer_normal, uv, 0.0);
     vec3 curr_normal = oct_decode(gnorm.rg);
     vec2 motion = gnorm.ba;
 
@@ -100,11 +100,11 @@ void main() {
             if (tap_uv.x < 0.0 || tap_uv.x > 1.0 || tap_uv.y < 0.0 || tap_uv.y > 1.0) {
                 continue;
             }
-            vec4 pm1 = texture(tex_prev_m1, tap_uv);
+            vec4 pm1 = textureLod(tex_prev_m1, tap_uv, 0.0);
             if (pm1.a < 0.5) {
                 continue;
             }
-            vec4 pm2 = texture(tex_prev_m2, tap_uv);
+            vec4 pm2 = textureLod(tex_prev_m2, tap_uv, 0.0);
             float prev_depth = pm2.a;
             if (prev_depth <= 0.0001) {
                 continue;
@@ -113,7 +113,7 @@ void main() {
             if (rel_depth > depth_thresh) {
                 continue;
             }
-            vec3 prev_n = oct_decode(texture(tex_prev_normal, tap_uv).rg);
+            vec3 prev_n = oct_decode(textureLod(tex_prev_normal, tap_uv, 0.0).rg);
             if (dot(prev_n, curr_normal) < norm_thresh) {
                 continue;
             }
@@ -152,8 +152,8 @@ void main() {
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
                 vec2 s_uv = clamp(uv + vec2(float(dx), float(dy)) * texel, vec2(0.0), vec2(1.0));
-                float s_depth = texture(tex_gbuffer_pos, s_uv).a;
-                vec3 s_n = oct_decode(texture(tex_gbuffer_normal, s_uv).rg);
+                float s_depth = textureLod(tex_gbuffer_pos, s_uv, 0.0).a;
+                vec3 s_n = oct_decode(textureLod(tex_gbuffer_normal, s_uv, 0.0).rg);
                 float d_ok = step(abs(s_depth - curr_depth) / max(curr_depth, 0.1), max(u_svgf_params.y * 2.0, 0.05));
                 float n_w = pow(max(dot(s_n, curr_normal), 0.0), 8.0) * d_ok;
                 if (n_w > 0.001) {

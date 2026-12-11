@@ -39,16 +39,16 @@ void build_basis(vec3 n, out vec3 t, out vec3 b) {
 
 void main() {
     vec2 uv = var_texcoord0;
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.9999) {
         frag_color = vec4(0.0, 0.0, 0.0, 1.0);
         return;
     }
 
-    vec3 center_albedo = texture(tex_gbuffer_albedo, uv).rgb;
-    vec3 center_pbr = texture(tex_gbuffer_pbr, uv).rgb;
-    vec3 N = oct_decode(texture(tex_gbuffer_normal, uv).rg);
-    vec4 pos_depth = texture(tex_gbuffer_pos, uv);
+    vec3 center_albedo = textureLod(tex_gbuffer_albedo, uv, 0.0).rgb;
+    vec3 center_pbr = textureLod(tex_gbuffer_pbr, uv, 0.0).rgb;
+    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     vec3 world_pos = pos_depth.rgb;
     float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
 
@@ -90,7 +90,7 @@ void main() {
             vec2 s_uv = project_to_uv(p_ao_view, u_proj_params);
             if (s_uv.x <= 0.001 || s_uv.x >= 0.999 || s_uv.y <= 0.001 || s_uv.y >= 0.999) continue;
 
-            float s_raw_d = texture(tex_gbuffer_depth, s_uv).r;
+            float s_raw_d = textureLod(tex_gbuffer_depth, s_uv, 0.0).r;
             if (s_raw_d >= 0.9999) continue;
 
             float s_lin_d = linearize_depth(s_raw_d, u_proj_params);
@@ -116,17 +116,17 @@ void main() {
             vec2 s_uv = project_to_uv(p_gi_view, u_proj_params);
             if (s_uv.x <= 0.001 || s_uv.x >= 0.999 || s_uv.y <= 0.001 || s_uv.y >= 0.999) break;
 
-            float hit_raw_d = texture(tex_gbuffer_depth, s_uv).r;
+            float hit_raw_d = textureLod(tex_gbuffer_depth, s_uv, 0.0).r;
             if (hit_raw_d >= 0.9999) continue;
 
             float hit_lin_d = linearize_depth(hit_raw_d, u_proj_params);
             float ray_lin_d = -p_gi_view.z;
             if (ray_lin_d > hit_lin_d + 0.04 && (ray_lin_d - hit_lin_d) < gi_radius) {
-                vec3 hit_N = oct_decode(texture(tex_gbuffer_normal, s_uv).rg);
+                vec3 hit_N = oct_decode(textureLod(tex_gbuffer_normal, s_uv, 0.0).rg);
                 if (dot(hit_N, -rd_world) > -0.25) {
-                    vec3 hit_albedo = texture(tex_gbuffer_albedo, s_uv).rgb;
-                    vec4 hit_pbr = texture(tex_gbuffer_pbr, s_uv);
-                    vec3 hit_pos = texture(tex_gbuffer_pos, s_uv).rgb;
+                    vec3 hit_albedo = textureLod(tex_gbuffer_albedo, s_uv, 0.0).rgb;
+                    vec4 hit_pbr = textureLod(tex_gbuffer_pbr, s_uv, 0.0);
+                    vec3 hit_pos = textureLod(tex_gbuffer_pos, s_uv, 0.0).rgb;
 
                     float sun_ndotl = max(dot(hit_N, L_sun), 0.0);
                     vec3 sun_bounce = u_sun_color.rgb * u_sun_color.a * sun_ndotl * CHIMERA_INV_PI;

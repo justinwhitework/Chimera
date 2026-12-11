@@ -42,6 +42,11 @@ in vec2 v_uv;
 out vec4 out_frag_color;
 
 void main() {
+    vec3 dp1 = dFdx(v_world_pos);
+    vec3 dp2 = dFdy(v_world_pos);
+    vec2 duv1 = dFdx(v_uv);
+    vec2 duv2 = dFdy(v_uv);
+
     vec4 albedo_tex = texture(tex_albedo, v_uv);
     vec4 orm_tex = texture(tex_orm, v_uv);
     float mask_val = texture(tex_mask, v_uv).r;
@@ -52,7 +57,7 @@ void main() {
     }
 
     vec2 screen_uv = gl_FragCoord.xy * u_screen_params.xy;
-    float raw_scene_d = texture(tex_gbuffer_depth, screen_uv).r;
+    float raw_scene_d = textureLod(tex_gbuffer_depth, screen_uv, 0.0).r;
     if (u_foliage_params.w > 0.0001) {
         float scene_lin_d = (raw_scene_d < 0.99999)
             ? linearize_depth(raw_scene_d, u_proj_params)
@@ -72,10 +77,6 @@ void main() {
     float n_str = clamp(u_pbr_params.w, 0.0, 1.0);
     vec3 tn = texture(tex_normal, v_uv).xyz * 2.0 - 1.0;
     if (n_str > 0.001) {
-        vec3 dp1 = dFdx(v_world_pos);
-        vec3 dp2 = dFdy(v_world_pos);
-        vec2 duv1 = dFdx(v_uv);
-        vec2 duv2 = dFdy(v_uv);
         vec3 dp2perp = cross(dp2, N);
         vec3 dp1perp = cross(N, dp1);
         vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
@@ -110,7 +111,7 @@ void main() {
     vec3 indirect = (albedo * lum_sdf.rgb + u_subsurface_tint.rgb * sss_mask * lum_sdf.rgb * 0.25) * ao;
     vec3 color = direct.total + sss + indirect;
 
-    color += (vec3(raw_scene_d) + texture(tex_gbuffer_normal, screen_uv).rgb + texture(tex_lit_bg, screen_uv).rgb) * min(u_screen_params.x, 0.0);
+    color += (vec3(raw_scene_d) + textureLod(tex_gbuffer_normal, screen_uv, 0.0).rgb + textureLod(tex_lit_bg, screen_uv, 0.0).rgb) * min(u_screen_params.x, 0.0);
 
     out_frag_color = vec4(color, alpha);
 }

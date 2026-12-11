@@ -54,10 +54,10 @@ vec3 shade_ss_hit(vec2 hit_uv, out float edge_fade) {
               * smoothstep(0.0, 0.06, hit_uv.y)
               * smoothstep(1.0, 0.94, hit_uv.y);
 
-    vec4 hit_alb = texture(tex_gbuffer_albedo, suv);
-    vec4 hit_pbr = texture(tex_gbuffer_pbr, suv);
-    vec3 hit_N = oct_decode(texture(tex_gbuffer_normal, suv).rg);
-    vec3 hit_pos = texture(tex_gbuffer_pos, suv).rgb;
+    vec4 hit_alb = textureLod(tex_gbuffer_albedo, suv, 0.0);
+    vec4 hit_pbr = textureLod(tex_gbuffer_pbr, suv, 0.0);
+    vec3 hit_N = oct_decode(textureLod(tex_gbuffer_normal, suv, 0.0).rg);
+    vec3 hit_pos = textureLod(tex_gbuffer_pos, suv, 0.0).rgb;
     vec3 hit_V = normalize(u_camera_pos.xyz - hit_pos);
 
     if (unpack_shading_id(hit_alb.a) == 4) {
@@ -95,18 +95,18 @@ vec3 eval_offscreen_reflection(vec3 world_pos, vec3 N, vec3 R) {
 
 void main() {
     vec2 uv = var_texcoord0;
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.9999) {
         frag_color = vec4(0.0);
         return;
     }
 
-    vec4 albedo_id = texture(tex_gbuffer_albedo, uv);
-    vec4 pbr = texture(tex_gbuffer_pbr, uv);
+    vec4 albedo_id = textureLod(tex_gbuffer_albedo, uv, 0.0);
+    vec4 pbr = textureLod(tex_gbuffer_pbr, uv, 0.0);
     float roughness = clamp(pbr.g, 0.04, 1.0);
     float metallic = clamp(pbr.b, 0.0, 1.0);
-    vec3 N = oct_decode(texture(tex_gbuffer_normal, uv).rg);
-    vec4 pos_depth = texture(tex_gbuffer_pos, uv);
+    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     vec3 world_pos = pos_depth.rgb;
     float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
     vec3 V = normalize(u_camera_pos.xyz - world_pos);
@@ -128,7 +128,7 @@ void main() {
         return;
     }
 
-    vec4 res = texture(tex_reservoir, uv);
+    vec4 res = textureLod(tex_reservoir, uv, 0.0);
 
     // Checkerboard neighbor fill when pixel was checkerboard-skipped (z ~= -1.0)
     if (res.z < -0.5 && res.z > -1.5) {
@@ -136,11 +136,11 @@ void main() {
         vec4 best_res = vec4(0.0);
         for (int i = 0; i < 4; i++) {
             vec2 n_uv = clamp(uv + CARDINAL_4[i] * u_screen_params.xy, vec2(0.001), vec2(0.999));
-            float n_raw_d = texture(tex_gbuffer_depth, n_uv).r;
+            float n_raw_d = textureLod(tex_gbuffer_depth, n_uv, 0.0).r;
             if (n_raw_d >= 0.9999) continue;
             float n_d = linearize_depth(n_raw_d, u_proj_params);
-            vec3 n_N = oct_decode(texture(tex_gbuffer_normal, n_uv).rg);
-            vec4 n_res = texture(tex_reservoir, n_uv);
+            vec3 n_N = oct_decode(textureLod(tex_gbuffer_normal, n_uv, 0.0).rg);
+            vec4 n_res = textureLod(tex_reservoir, n_uv, 0.0);
             if (n_res.z < 0.0) continue;
 
             float w_d = exp(-abs(n_d - lin_depth) / max(lin_depth * 0.10, 0.05));
@@ -193,12 +193,12 @@ void main() {
 
         for (int i = 0; i < 4; i++) {
             vec2 n_uv = clamp(uv + (rot * SPATIAL_4[i]) * rad_scale * u_screen_params.xy, vec2(0.001), vec2(0.999));
-            float n_raw_d = texture(tex_gbuffer_depth, n_uv).r;
+            float n_raw_d = textureLod(tex_gbuffer_depth, n_uv, 0.0).r;
             if (n_raw_d >= 0.9999) continue;
 
             float n_d = linearize_depth(n_raw_d, u_proj_params);
-            vec3 n_N = oct_decode(texture(tex_gbuffer_normal, n_uv).rg);
-            vec4 n_res = texture(tex_reservoir, n_uv);
+            vec3 n_N = oct_decode(textureLod(tex_gbuffer_normal, n_uv, 0.0).rg);
+            vec4 n_res = textureLod(tex_reservoir, n_uv, 0.0);
             if (n_res.z < 0.0) continue;
 
             float w_d = exp(-abs(n_d - lin_depth) / max(lin_depth * 0.10, 0.05));

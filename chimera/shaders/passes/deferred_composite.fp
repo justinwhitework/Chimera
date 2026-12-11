@@ -55,28 +55,28 @@ vec4 bilateral_upsample_vec4(sampler2D tex_src, vec2 uv, float center_d, vec3 ce
     vec4 accum = vec4(0.0);
     float w_sum = 0.0;
     for (int i = 0; i < 4; i++) {
-        float tap_raw = texture(tex_gbuffer_depth, uvs[i]).r;
+        float tap_raw = textureLod(tex_gbuffer_depth, uvs[i], 0.0).r;
         if (tap_raw >= 0.9999) continue;
         float tap_d = linearize_depth(tap_raw, u_proj_params);
-        vec3 tap_N = oct_decode(texture(tex_gbuffer_normal, uvs[i]).rg);
+        vec3 tap_N = oct_decode(textureLod(tex_gbuffer_normal, uvs[i], 0.0).rg);
 
         float w_d = exp(-abs(tap_d - center_d) / max(center_d * 0.08, 0.04));
         float w_n = pow(max(dot(center_N, tap_N), 0.0), 16.0);
         float w = max(bws[i], 0.001) * w_d * w_n;
 
-        accum += texture(tex_src, uvs[i]) * w;
+        accum += textureLod(tex_src, uvs[i], 0.0) * w;
         w_sum += w;
     }
 
     if (w_sum < 1e-5) {
-        return texture(tex_src, uv);
+        return textureLod(tex_src, uv, 0.0);
     }
     return accum / w_sum;
 }
 
 void main() {
     vec2 uv = var_texcoord0;
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     float exposure = max(u_sky_zenith.a, 0.001);
 
     if (raw_d >= 0.9999) {
@@ -87,18 +87,18 @@ void main() {
         return;
     }
 
-    vec4 albedo_id = texture(tex_gbuffer_albedo, uv);
+    vec4 albedo_id = textureLod(tex_gbuffer_albedo, uv, 0.0);
     vec3 albedo = albedo_id.rgb;
     int shading_id = unpack_shading_id(albedo_id.a);
 
-    vec4 pbr = texture(tex_gbuffer_pbr, uv);
+    vec4 pbr = textureLod(tex_gbuffer_pbr, uv, 0.0);
     float baked_ao = pbr.r;
     float roughness = clamp(pbr.g, 0.04, 1.0);
     float metallic = clamp(pbr.b, 0.0, 1.0);
     float emissive = pbr.a;
 
-    vec3 N = oct_decode(texture(tex_gbuffer_normal, uv).rg);
-    vec4 pos_depth = texture(tex_gbuffer_pos, uv);
+    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     vec3 world_pos = pos_depth.rgb;
     float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
     vec3 V = normalize(u_camera_pos.xyz - world_pos);

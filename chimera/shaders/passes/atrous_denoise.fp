@@ -45,7 +45,7 @@ float compute_spatial_variance(vec2 uv, vec2 texel, int var_ch) {
         for (int dx = -1; dx <= 1; dx++) {
             float kw = ((dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0)) / 16.0;
             vec2 s_uv = clamp(uv + vec2(float(dx), float(dy)) * texel, vec2(0.0), vec2(1.0));
-            sum += select_variance(texture(tex_variance, s_uv), var_ch) * kw;
+            sum += select_variance(textureLod(tex_variance, s_uv, 0.0), var_ch) * kw;
             w_sum += kw;
         }
     }
@@ -56,16 +56,16 @@ void main() {
     vec2 uv = var_texcoord0;
     vec2 texel = max(u_rt_texel.xy, vec2(1e-5));
 
-    vec4 c_val = texture(tex_input, uv);
-    float raw_d = texture(tex_gbuffer_depth, uv).r;
+    vec4 c_val = textureLod(tex_input, uv, 0.0);
+    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
     if (raw_d >= 0.99999) {
         out_color = c_val;
         return;
     }
 
     float c_depth = linearize_depth(raw_d, u_proj_params);
-    vec3 c_norm = oct_decode(texture(tex_gbuffer_normal, uv).rg);
-    float roughness = texture(tex_gbuffer_pbr, uv).g;
+    vec3 c_norm = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    float roughness = textureLod(tex_gbuffer_pbr, uv, 0.0).g;
 
     int mode = int(u_stage_params.x + 0.5);
     int var_ch = int(u_stage_params.y + 0.5);
@@ -104,9 +104,9 @@ void main() {
             }
 
             float k_w = ((dx == 0 ? 2.0 : 1.0) * (dy == 0 ? 2.0 : 1.0)) / 16.0;
-            vec4 s_val = texture(tex_input, s_uv);
-            vec3 s_norm = oct_decode(texture(tex_gbuffer_normal, s_uv).rg);
-            float s_raw_d = texture(tex_gbuffer_depth, s_uv).r;
+            vec4 s_val = textureLod(tex_input, s_uv, 0.0);
+            vec3 s_norm = oct_decode(textureLod(tex_gbuffer_normal, s_uv, 0.0).rg);
+            float s_raw_d = textureLod(tex_gbuffer_depth, s_uv, 0.0).r;
             if (s_raw_d >= 0.99999) {
                 continue;
             }

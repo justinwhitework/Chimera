@@ -52,7 +52,7 @@ void main() {
 
     vec3 world_pos = u_sdf_bounds_min[dyn_idx].xyz + vec3(vx + 0.5, vy + 0.5, vz + 0.5) * vs;
 
-    vec4 prev = texture(tex_prev_sdf, var_texcoord0);
+    vec4 prev = textureLod(tex_prev_sdf, var_texcoord0, 0.0);
     bool prev_valid = (prev.a > 0.5);
 
     float inst_occ = 0.0;
@@ -102,7 +102,7 @@ void main() {
                     if (nx < 0.0 || nx >= res_x) continue;
 
                     vec2 nb_uv = cascade_slice_uv(dyn_idx, vec2(nx + 0.5, nz + 0.5), ny);
-                    vec4 nb = texture(tex_prev_sdf, nb_uv);
+                    vec4 nb = textureLod(tex_prev_sdf, nb_uv, 0.0);
                     if (nb.a > 0.5) {
                         float step_len = length(vec3(float(dx), float(dy), float(dz))) * jump_step * vs;
                         best_dist = min(best_dist, nb.r + step_len);

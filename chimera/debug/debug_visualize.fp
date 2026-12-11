@@ -82,15 +82,15 @@ void main() {
     float inv_gamma = 1.0 / max(u_debug_params.w, 0.1);
 
     // Keep unused samplers referenced so unit indices 0..6 never strip out
-    float guard = (texture(tex_lit, uv).a + texture(tex_debug_b, uv).a) * 0.0;
+    float guard = (textureLod(tex_lit, uv, 0.0).a + textureLod(tex_debug_b, uv, 0.0).a) * 0.0;
 
     if (mode <= 0) {
         // Mode 0: Final passthrough
-        out_color = texture(tex_lit, uv);
+        out_color = textureLod(tex_lit, uv, 0.0);
         return;
     }
 
-    vec4 da = texture(tex_debug_a, uv);
+    vec4 da = textureLod(tex_debug_a, uv, 0.0);
 
     if (mode == 1) {
         // Mode 1: G-Buffer Albedo
