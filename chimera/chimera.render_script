@@ -1,6 +1,7 @@
 --- Chimera v2 Graph Executor Render Script.
 -- Frame-0 SDF init, rt_pool, main passes, and named Filter Chains ("denoise", "postfx").
 
+local gfx = require("chimera.core.gfx")
 local chimera = require("chimera.chimera")
 local rt_pool = require("chimera.core.rt_pool")
 local frame_context = require("chimera.core.frame_context")
@@ -34,97 +35,97 @@ local function register_default_targets(pool)
     pool:register("gbuffer", {
         scale = "FULL",
         attachments = {
-            [render.BUFFER_COLOR0_BIT] = {
-                format = render.FORMAT_RGBA,
-                min_filter = render.FILTER_LINEAR,
-                mag_filter = render.FILTER_LINEAR,
-                u_wrap = render.WRAP_CLAMP_TO_EDGE,
-                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            [gfx.BUFFER_COLOR0_BIT] = {
+                format = gfx.FORMAT_RGBA,
+                min_filter = gfx.FILTER_LINEAR,
+                mag_filter = gfx.FILTER_LINEAR,
+                u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+                v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
             },
-            [render.BUFFER_COLOR1_BIT] = {
-                format = render.FORMAT_RGBA16F,
-                min_filter = render.FILTER_NEAREST,
-                mag_filter = render.FILTER_NEAREST,
-                u_wrap = render.WRAP_CLAMP_TO_EDGE,
-                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            [gfx.BUFFER_COLOR1_BIT] = {
+                format = gfx.FORMAT_RGBA16F,
+                min_filter = gfx.FILTER_NEAREST,
+                mag_filter = gfx.FILTER_NEAREST,
+                u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+                v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
             },
-            [render.BUFFER_COLOR2_BIT] = {
-                format = render.FORMAT_RGBA,
-                min_filter = render.FILTER_NEAREST,
-                mag_filter = render.FILTER_NEAREST,
-                u_wrap = render.WRAP_CLAMP_TO_EDGE,
-                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            [gfx.BUFFER_COLOR2_BIT] = {
+                format = gfx.FORMAT_RGBA,
+                min_filter = gfx.FILTER_NEAREST,
+                mag_filter = gfx.FILTER_NEAREST,
+                u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+                v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
             },
-            [render.BUFFER_COLOR3_BIT] = {
-                format = render.FORMAT_RGBA16F,
-                min_filter = render.FILTER_NEAREST,
-                mag_filter = render.FILTER_NEAREST,
-                u_wrap = render.WRAP_CLAMP_TO_EDGE,
-                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            [gfx.BUFFER_COLOR3_BIT] = {
+                format = gfx.FORMAT_RGBA16F,
+                min_filter = gfx.FILTER_NEAREST,
+                mag_filter = gfx.FILTER_NEAREST,
+                u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+                v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
             },
-            [render.BUFFER_DEPTH_BIT] = {
-                format = render.FORMAT_DEPTH,
-                flags = render.TEXTURE_BIT,
-                min_filter = render.FILTER_NEAREST,
-                mag_filter = render.FILTER_NEAREST,
-                u_wrap = render.WRAP_CLAMP_TO_EDGE,
-                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            [gfx.BUFFER_DEPTH_BIT] = {
+                format = gfx.FORMAT_DEPTH,
+                flags = gfx.TEXTURE_BIT,
+                min_filter = gfx.FILTER_NEAREST,
+                mag_filter = gfx.FILTER_NEAREST,
+                u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+                v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
             },
         },
     })
 
     -- Pass 2A: 4-Level Hi-Z Pyramid
-    pool:register("hiz_1", { scale = "HALF", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
-    pool:register("hiz_2", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
-    pool:register("hiz_3", { scale = "DIV8", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
-    pool:register("hiz_4", { scale = "DIV16", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("hiz_1", { scale = "HALF", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("hiz_2", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("hiz_3", { scale = "DIV8", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("hiz_4", { scale = "DIV16", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
 
     -- Pass 2B / 2C / 4C: 3D SDF Cascades, 3D Lightfield, 3D Luminance Volume
     local dyn_w, dyn_h = environment.get_dynamic_sdf_atlas_size()
     local lf_w, lf_h = environment.get_lightfield_atlas_size()
     local lum_w, lum_h = environment.get_luminance_atlas_size()
-    pool:register("sdf_baked", { scale = "FIXED", width = dyn_w, height = dyn_h, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("sdf_dynamic", { scale = "FIXED", width = dyn_w, height = dyn_h, ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("light_probes", { scale = "FIXED", width = lf_w, height = lf_h, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("voxel_rad", { scale = "FIXED", width = lum_w, height = lum_h, ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("sdf_baked", { scale = "FIXED", width = dyn_w, height = dyn_h, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("sdf_dynamic", { scale = "FIXED", width = dyn_w, height = dyn_h, ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("light_probes", { scale = "FIXED", width = lf_w, height = lf_h, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("voxel_rad", { scale = "FIXED", width = lum_w, height = lum_h, ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
     -- Pass 3S / 3A / 3B: RT Buffers
-    pool:register("shadow_res", { scale = "QUARTER", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
-    pool:register("shadow", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("shadow_denoised", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("shadow_res", { scale = "QUARTER", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("shadow", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("shadow_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
-    pool:register("diffuse", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("diffuse_denoised", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("diffuse", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("diffuse_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
-    pool:register("ssr_res", { scale = "FULL", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
-    pool:register("specular", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("specular_denoised", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("ssr_res", { scale = "FULL", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("specular", { scale = "FULL", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("specular_denoised", { scale = "FULL", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
     -- Pass 3D: SVGF Moments & Variance (4-MRT)
     pool:register("svgf_moments", {
         scale = "QUARTER",
         ping_pong = true,
         attachments = {
-            [render.BUFFER_COLOR0_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
-            [render.BUFFER_COLOR1_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
-            [render.BUFFER_COLOR2_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
-            [render.BUFFER_COLOR3_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_NEAREST, mag_filter = render.FILTER_NEAREST, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR0_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR1_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR2_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR3_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_NEAREST, mag_filter = gfx.FILTER_NEAREST, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
         },
     })
 
     -- Pass 3C / 4B / 5: Main HDR Lit Ping-Pong + PostFX Scratch + Bloom
-    pool:register("lit", { scale = "FULL", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("bloom_a", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("bloom_b", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("lit", { scale = "FULL", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("bloom_a", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("bloom_b", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
-    pool:register("scratch_full", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("scratch_half", { scale = "HALF", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
-    pool:register("scratch_quarter", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("scratch_full", { scale = "FULL", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("scratch_half", { scale = "HALF", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("scratch_quarter", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 end
 
 local function clear_frame0_targets(pool)
-    local clear_sdf = { [render.BUFFER_COLOR_BIT] = vmath.vector4(64.0, 0.0, 0.0, 1.0) }
-    local clear_zero = { [render.BUFFER_COLOR_BIT] = vmath.vector4(0.0, 0.0, 0.0, 0.0) }
+    local clear_sdf = { [gfx.BUFFER_COLOR_BIT] = vmath.vector4(64.0, 0.0, 0.0, 1.0) }
+    local clear_zero = { [gfx.BUFFER_COLOR_BIT] = vmath.vector4(0.0, 0.0, 0.0, 0.0) }
 
     local function clear_handle(name, clr)
         local h = pool:get_handle(name)

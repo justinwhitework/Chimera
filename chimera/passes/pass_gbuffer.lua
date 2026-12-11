@@ -1,6 +1,7 @@
 --- Pass 1: 4-MRT G-Buffer Geometry + Octahedral Normals + Motion Vectors.
 -- @module chimera.passes.pass_gbuffer
 
+local gfx = require("chimera.core.gfx")
 local M = {
     name = "gbuffer",
     writes = "gbuffer",
@@ -18,12 +19,12 @@ function M.execute(self, pool, ctx)
     render.set_projection(ctx.proj)
     render.set_depth_mask(true)
     render.clear({
-        [render.BUFFER_COLOR_BIT] = ctx.v4_zero,
-        [render.BUFFER_DEPTH_BIT] = 1,
+        [gfx.BUFFER_COLOR_BIT] = ctx.v4_zero,
+        [gfx.BUFFER_DEPTH_BIT] = 1,
     })
 
-    render.enable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_BLEND)
+    render.enable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_BLEND)
 
     ctx.v4_motion_params.x = 0.0
     ctx.gbuffer_constants.u_vs_prev_view_proj = ctx.prev_view_proj
@@ -31,12 +32,12 @@ function M.execute(self, pool, ctx)
     ctx.gbuffer_constants.u_vs_motion_params = ctx.v4_motion_params
 
     -- Standard opaque back-face culled geometry
-    render.enable_state(render.STATE_CULL_FACE)
-    render.set_cull_face(render.FACE_BACK)
+    render.enable_state(gfx.STATE_CULL_FACE)
+    render.set_cull_face(gfx.FACE_BACK)
     render.draw(ctx.predicates.model, { constants = ctx.gbuffer_constants })
 
     -- Double-sided opaque geometry (CULL_FACE_NONE)
-    render.disable_state(render.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_CULL_FACE)
     render.draw(ctx.predicates.model_double_sided, { constants = ctx.gbuffer_constants })
 end
 

@@ -1,6 +1,7 @@
 --- Pass 4C (Optional): Emissive-weighted radiance injection -> 3D Luminance SDF (voxel_rad).
 -- @module chimera.passes.pass_radiance_inject
 
+local gfx = require("chimera.core.gfx")
 local environment = require("chimera.core.environment")
 
 local M = {
@@ -20,9 +21,9 @@ function M.execute(self, pool, ctx)
     local lit_rt = pool:get_rt("lit")
     local w, h = rad_handle.w, rad_handle.h
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -39,10 +40,10 @@ function M.execute(self, pool, ctx)
     ctx.v4_inject_params.w = 0.0
     ctx.pass_constants.u_inject_params = ctx.v4_inject_params
 
-    render.enable_texture(0, rad_handle:read(), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, lit_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_COLOR3_BIT)
-    render.enable_texture(3, gbuffer_rt, render.BUFFER_DEPTH_BIT)
+    render.enable_texture(0, rad_handle:read(), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, lit_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_COLOR3_BIT)
+    render.enable_texture(3, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
 
     render.enable_material(self.material or "radiance_inject")
     ctx:draw_fullscreen(ctx.pass_constants)

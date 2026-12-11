@@ -3,6 +3,7 @@
 -- or instantiated via `fx_bloom.new({ threshold = 1.1, intensity = 0.65 })`.
 -- @module chimera.examples.effects.fx_bloom
 
+local gfx = require("chimera.core.gfx")
 local M = {
     name = "fx_bloom",
     enabled = true,
@@ -27,14 +28,14 @@ local function run_bloom(self, input_rt, output_rt, pool, ctx)
 
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
 
     -- 1. Quarter-res Karis soft-knee extraction -> bloom_a
     render.set_render_target(bloom_a)
     render.set_viewport(0, 0, bw, bh)
-    render.enable_texture(0, input_rt, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, input_rt, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("fx_bloom_extract")
     self.v4_extract.x = p.threshold or 1.1
     self.v4_extract.y = p.knee or 0.5
@@ -48,7 +49,7 @@ local function run_bloom(self, input_rt, output_rt, pool, ctx)
     -- 2. Horizontal Gaussian blur: bloom_a -> bloom_b
     render.set_render_target(bloom_b)
     render.set_viewport(0, 0, bw, bh)
-    render.enable_texture(0, bloom_a, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, bloom_a, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("fx_bloom_blur")
     self.v4_blur.x = 1.0 / math.max(bw, 1)
     self.v4_blur.y = 0.0
@@ -62,7 +63,7 @@ local function run_bloom(self, input_rt, output_rt, pool, ctx)
     -- 3. Vertical Gaussian blur: bloom_b -> bloom_a
     render.set_render_target(bloom_a)
     render.set_viewport(0, 0, bw, bh)
-    render.enable_texture(0, bloom_b, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, bloom_b, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("fx_bloom_blur")
     self.v4_blur.x = 0.0
     self.v4_blur.y = 1.0 / math.max(bh, 1)
@@ -76,8 +77,8 @@ local function run_bloom(self, input_rt, output_rt, pool, ctx)
     -- 4. Additive HDR composite: input_rt + bloom_a * intensity -> output_rt
     render.set_render_target(output_rt)
     render.set_viewport(0, 0, ow, oh)
-    render.enable_texture(0, input_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, bloom_a, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, input_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, bloom_a, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("fx_bloom_composite")
     self.v4_comp.x = p.intensity or 0.65
     self.v4_comp.y, self.v4_comp.z, self.v4_comp.w = 0.0, 0.0, 0.0

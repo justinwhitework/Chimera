@@ -1,6 +1,7 @@
 --- Hot-swappable render graph with Main Schedule and reusable Named Filter Chains.
 -- @module chimera.core.graph
 
+local gfx = require("chimera.core.gfx")
 local M = {}
 
 --- Creates a new Render Graph instance.
@@ -226,10 +227,10 @@ function M.new()
                 render.set_viewport(0, 0, handle.w, handle.h)
                 render.set_view(ctx:get_identity())
                 render.set_projection(ctx:get_identity())
-                render.disable_state(render.STATE_DEPTH_TEST)
-                render.disable_state(render.STATE_CULL_FACE)
-                render.disable_state(render.STATE_BLEND)
-                render.enable_texture(0, scratch_rt, render.BUFFER_COLOR0_BIT)
+                render.disable_state(gfx.STATE_DEPTH_TEST)
+                render.disable_state(gfx.STATE_CULL_FACE)
+                render.disable_state(gfx.STATE_BLEND)
+                render.enable_texture(0, scratch_rt, gfx.BUFFER_COLOR0_BIT)
                 render.enable_material("blit")
                 ctx.v4_blit_params.x = 1.0
                 ctx.blit_constants.u_blit_params = ctx.v4_blit_params

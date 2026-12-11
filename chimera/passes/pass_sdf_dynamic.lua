@@ -1,6 +1,7 @@
 --- Pass 2B (Optional): Time-sliced 3D JFA + EMA Dynamic SDF propagation.
 -- @module chimera.passes.pass_sdf_dynamic
 
+local gfx = require("chimera.core.gfx")
 local environment = require("chimera.core.environment")
 
 local M = {
@@ -22,9 +23,9 @@ function M.execute(self, pool, ctx)
     local rad_rt = pool:get_rt("voxel_rad")
     local w, h = dyn_handle.w, dyn_handle.h
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -40,8 +41,8 @@ function M.execute(self, pool, ctx)
     ctx.v4_dyn_sdf_params.w = ctx.frame_index
     ctx.pass_constants.u_dyn_sdf_params = ctx.v4_dyn_sdf_params
 
-    render.enable_texture(0, rad_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, dyn_handle:read(), render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, rad_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, dyn_handle:read(), gfx.BUFFER_COLOR0_BIT)
     render.enable_material(self.material or "sdf_dynamic")
     ctx:draw_fullscreen(ctx.pass_constants)
     render.disable_material()

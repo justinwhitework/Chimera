@@ -2,6 +2,7 @@
 -- Zero temporal history required; usable on any custom pass via `filters = { "denoise" }`.
 -- @module chimera.passes.pass_atrous_filter
 
+local gfx = require("chimera.core.gfx")
 local M = {
     name = "atrous_filter",
     material = "atrous_filter",
@@ -29,9 +30,9 @@ local function run_filter_step(mat, src_rt, dst_rt, w, h, step_sz, params, gbuff
 
     render.set_render_target(dst_rt)
     render.set_viewport(0, 0, w, h)
-    render.enable_texture(0, src_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_DEPTH_BIT)
+    render.enable_texture(0, src_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
     render.enable_material(mat)
     ctx:draw_fullscreen(ctx.filter_constants)
     render.disable_material()
@@ -47,9 +48,9 @@ function M.execute(self, input_rt, output_rt, pool, ctx)
     local w, h = pool:get_size(output_rt)
     local mat = self.material or "atrous_filter"
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())

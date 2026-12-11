@@ -1,6 +1,7 @@
 --- Pass 3A: SSAO + 1-Bounce SSGI with 3D Lightfield / Luminance SDF fallback.
 -- @module chimera.passes.pass_diffuse_gi
 
+local gfx = require("chimera.core.gfx")
 local lights = require("chimera.core.lights")
 local environment = require("chimera.core.environment")
 
@@ -22,9 +23,9 @@ function M.execute(self, pool, ctx)
     local diff_rt = pool:get_rt("diffuse")
     local w, h = pool:get_size("diffuse")
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -48,13 +49,13 @@ function M.execute(self, pool, ctx)
     ctx.v4_gi_params.w = (gi_cfg and gi_cfg.rays) or 2
     ctx.pass_constants.u_gi_params = ctx.v4_gi_params
 
-    render.enable_texture(0, gbuffer_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_COLOR2_BIT)
-    render.enable_texture(3, gbuffer_rt, render.BUFFER_COLOR3_BIT)
-    render.enable_texture(4, gbuffer_rt, render.BUFFER_DEPTH_BIT)
-    render.enable_texture(5, pool:get_rt("voxel_rad"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(6, pool:get_rt("light_probes"), render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, gbuffer_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_COLOR2_BIT)
+    render.enable_texture(3, gbuffer_rt, gfx.BUFFER_COLOR3_BIT)
+    render.enable_texture(4, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
+    render.enable_texture(5, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(6, pool:get_rt("light_probes"), gfx.BUFFER_COLOR0_BIT)
 
     render.enable_material(self.material or "diffuse_gi")
     ctx:draw_fullscreen(ctx.pass_constants)

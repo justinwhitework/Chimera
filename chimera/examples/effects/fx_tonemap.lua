@@ -3,6 +3,7 @@
 -- or instantiated via `fx_tonemap.new({ exposure = 1.0, curve = "aces" })`.
 -- @module chimera.examples.effects.fx_tonemap
 
+local gfx = require("chimera.core.gfx")
 local CURVE_IDS = {
     aces = 0.0,
     reinhard = 1.0,
@@ -36,11 +37,11 @@ local function run_tonemap(self, input_rt, output_rt, pool, ctx)
     render.set_viewport(0, 0, ow, oh)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
 
-    render.enable_texture(0, input_rt, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, input_rt, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("fx_tonemap")
     self.v4_tonemap.x = p.exposure or 1.0
     self.v4_tonemap.y = resolve_curve(p.curve)

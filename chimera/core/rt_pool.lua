@@ -1,6 +1,7 @@
 --- Render Target Pool with automatic viewport scaling, dynamic profile resizing, and ping-pong handles.
 -- @module chimera.core.rt_pool
 
+local gfx = require("chimera.core.gfx")
 local M = {}
 
 local SCALE_FACTORS = {
@@ -34,29 +35,29 @@ local function build_params_table(spec, w, h)
         return out
     end
 
-    local filter = spec.filter or render.FILTER_LINEAR
-    local format = spec.format or render.FORMAT_RGBA16F
+    local filter = spec.filter or gfx.FILTER_LINEAR
+    local format = spec.format or gfx.FORMAT_RGBA16F
     local out = {
-        [render.BUFFER_COLOR0_BIT] = {
+        [gfx.BUFFER_COLOR0_BIT] = {
             format = format,
             width = w,
             height = h,
             min_filter = filter,
             mag_filter = filter,
-            u_wrap = spec.u_wrap or render.WRAP_CLAMP_TO_EDGE,
-            v_wrap = spec.v_wrap or render.WRAP_CLAMP_TO_EDGE,
+            u_wrap = spec.u_wrap or gfx.WRAP_CLAMP_TO_EDGE,
+            v_wrap = spec.v_wrap or gfx.WRAP_CLAMP_TO_EDGE,
         },
     }
     if spec.depth then
-        out[render.BUFFER_DEPTH_BIT] = {
-            format = render.FORMAT_DEPTH,
+        out[gfx.BUFFER_DEPTH_BIT] = {
+            format = gfx.FORMAT_DEPTH,
             width = w,
             height = h,
-            flags = render.TEXTURE_BIT,
-            min_filter = render.FILTER_NEAREST,
-            mag_filter = render.FILTER_NEAREST,
-            u_wrap = render.WRAP_CLAMP_TO_EDGE,
-            v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            flags = gfx.TEXTURE_BIT,
+            min_filter = gfx.FILTER_NEAREST,
+            mag_filter = gfx.FILTER_NEAREST,
+            u_wrap = gfx.WRAP_CLAMP_TO_EDGE,
+            v_wrap = gfx.WRAP_CLAMP_TO_EDGE,
         }
     end
     return out
@@ -215,7 +216,7 @@ function M.new(width, height)
         end
         local name = "scratch_dyn_" .. s
         if not self.handles[name] then
-            self:register(name, { scale = s, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+            self:register(name, { scale = s, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
         end
         h = self.handles[name]
         self.scratch_in_use[name] = true

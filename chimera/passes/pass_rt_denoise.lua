@@ -1,6 +1,7 @@
 --- Pass 3D: Exclusive RT SVGF Temporal Moments + Motion-Vector Reprojection + 3x3 A-Trous.
 -- @module chimera.passes.pass_rt_denoise
 
+local gfx = require("chimera.core.gfx")
 local denoise_profiles = require("chimera.core.denoise_profiles")
 
 local M = {
@@ -14,7 +15,7 @@ local M = {
 local function blit_rt(src_rt, dst_rt, w, h, ctx)
     render.set_render_target(dst_rt)
     render.set_viewport(0, 0, w, h)
-    render.enable_texture(0, src_rt, render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, src_rt, gfx.BUFFER_COLOR0_BIT)
     render.enable_material("blit")
     ctx.v4_blit_params.x = 1.0
     ctx.blit_constants.u_blit_params = ctx.v4_blit_params
@@ -45,10 +46,10 @@ local function run_svgf_signal(self, src_name, dst_name, curr_svgf, ch_idx, sig_
 
     render.set_render_target(scratch_rt)
     render.set_viewport(0, 0, w, h)
-    render.enable_texture(0, src_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, dst_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(3, curr_svgf, render.BUFFER_COLOR2_BIT)
+    render.enable_texture(0, src_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, dst_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(3, curr_svgf, gfx.BUFFER_COLOR2_BIT)
     render.enable_material(self.reproject_material or "svgf_reproject")
     ctx:draw_fullscreen(ctx.pass_constants)
     render.disable_material()
@@ -60,10 +61,10 @@ local function run_svgf_signal(self, src_name, dst_name, curr_svgf, ch_idx, sig_
     local steps = sig_cfg.atrous_steps or { 1, 2, 4 }
     local mat = self.material or "atrous_denoise"
 
-    render.enable_texture(1, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_DEPTH_BIT)
-    render.enable_texture(3, curr_svgf, render.BUFFER_COLOR2_BIT)
-    render.enable_texture(4, gbuffer_rt, render.BUFFER_COLOR2_BIT)
+    render.enable_texture(1, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
+    render.enable_texture(3, curr_svgf, gfx.BUFFER_COLOR2_BIT)
+    render.enable_texture(4, gbuffer_rt, gfx.BUFFER_COLOR2_BIT)
 
     local curr_in = scratch_rt
     local curr_out = dst_rt
@@ -85,7 +86,7 @@ local function run_svgf_signal(self, src_name, dst_name, curr_svgf, ch_idx, sig_
 
         render.set_render_target(curr_out)
         render.set_viewport(0, 0, w, h)
-        render.enable_texture(0, curr_in, render.BUFFER_COLOR0_BIT)
+        render.enable_texture(0, curr_in, gfx.BUFFER_COLOR0_BIT)
         render.enable_material(mat)
         ctx:draw_fullscreen(ctx.pass_constants)
         render.disable_material()
@@ -114,9 +115,9 @@ function M.execute(self, pool, ctx)
     local prev_svgf = svgf_handle:read()
     local mw, mh = svgf_handle.w, svgf_handle.h
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -137,14 +138,14 @@ function M.execute(self, pool, ctx)
 
     render.set_render_target(curr_svgf)
     render.set_viewport(0, 0, mw, mh)
-    render.enable_texture(0, pool:get_rt("shadow"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, pool:get_rt("diffuse"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(2, pool:get_rt("specular"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(3, gbuffer_rt, render.BUFFER_COLOR3_BIT)
-    render.enable_texture(4, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(5, prev_svgf, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(6, prev_svgf, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(7, prev_svgf, render.BUFFER_COLOR3_BIT)
+    render.enable_texture(0, pool:get_rt("shadow"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, pool:get_rt("diffuse"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(2, pool:get_rt("specular"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(3, gbuffer_rt, gfx.BUFFER_COLOR3_BIT)
+    render.enable_texture(4, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(5, prev_svgf, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(6, prev_svgf, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(7, prev_svgf, gfx.BUFFER_COLOR3_BIT)
 
     render.enable_material(self.moments_material or "svgf_moments")
     ctx:draw_fullscreen(ctx.pass_constants)

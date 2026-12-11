@@ -1,6 +1,7 @@
 --- Pass 3C: Deferred Shading Dispatch + Bilateral Upsample -> lit:write() -> lit:swap().
 -- @module chimera.passes.pass_composite
 
+local gfx = require("chimera.core.gfx")
 local lights = require("chimera.core.lights")
 local environment = require("chimera.core.environment")
 
@@ -21,9 +22,9 @@ function M.execute(self, pool, ctx)
     local lit_handle = pool:get_handle("lit")
     local w, h = lit_handle.w, lit_handle.h
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -43,15 +44,15 @@ function M.execute(self, pool, ctx)
     render.set_render_target(lit_handle:write())
     render.set_viewport(0, 0, w, h)
 
-    render.enable_texture(0, gbuffer_rt, render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, gbuffer_rt, render.BUFFER_COLOR2_BIT)
-    render.enable_texture(2, gbuffer_rt, render.BUFFER_DEPTH_BIT)
-    render.enable_texture(3, pool:get_rt("diffuse_denoised"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(4, pool:get_rt("specular_denoised"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(5, pool:get_rt("shadow_denoised"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(6, gbuffer_rt, render.BUFFER_COLOR1_BIT)
-    render.enable_texture(7, gbuffer_rt, render.BUFFER_COLOR3_BIT)
-    render.enable_texture(8, pool:get_rt("light_probes"), render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, gbuffer_rt, gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, gbuffer_rt, gfx.BUFFER_COLOR2_BIT)
+    render.enable_texture(2, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
+    render.enable_texture(3, pool:get_rt("diffuse_denoised"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(4, pool:get_rt("specular_denoised"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(5, pool:get_rt("shadow_denoised"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(6, gbuffer_rt, gfx.BUFFER_COLOR1_BIT)
+    render.enable_texture(7, gbuffer_rt, gfx.BUFFER_COLOR3_BIT)
+    render.enable_texture(8, pool:get_rt("light_probes"), gfx.BUFFER_COLOR0_BIT)
 
     render.enable_material(self.material or "deferred_composite")
     ctx:draw_fullscreen(ctx.pass_constants)

@@ -1,6 +1,7 @@
 --- Pass 2A: 4-Level Hierarchical Min/Max Depth Pyramid (1/2 .. 1/16).
 -- @module chimera.passes.pass_hiz
 
+local gfx = require("chimera.core.gfx")
 local M = {
     name = "hiz",
     writes = "hiz_4",
@@ -12,9 +13,9 @@ function M.execute(self, pool, ctx)
     local gbuffer_rt = pool:get_rt("gbuffer")
     local src_w, src_h = pool:get_size("gbuffer")
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -35,9 +36,9 @@ function M.execute(self, pool, ctx)
         ctx.pass_constants.u_hiz_params = ctx.v4_hiz_texel
 
         if i == 1 then
-            render.enable_texture(0, gbuffer_rt, render.BUFFER_DEPTH_BIT)
+            render.enable_texture(0, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
         else
-            render.enable_texture(0, pool:get_rt("hiz_" .. (i - 1)), render.BUFFER_COLOR0_BIT)
+            render.enable_texture(0, pool:get_rt("hiz_" .. (i - 1)), gfx.BUFFER_COLOR0_BIT)
         end
 
         render.enable_material(mat)

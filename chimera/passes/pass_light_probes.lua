@@ -1,6 +1,7 @@
 --- Pass 2C: 3D Lightfield irradiance (standard fallback when dynamic luminance is off).
 -- @module chimera.passes.pass_light_probes
 
+local gfx = require("chimera.core.gfx")
 local lights = require("chimera.core.lights")
 local environment = require("chimera.core.environment")
 
@@ -27,9 +28,9 @@ function M.execute(self, pool, ctx)
     local rt = pool:get_rt("light_probes")
     local w, h = pool:get_size("light_probes")
 
-    render.disable_state(render.STATE_DEPTH_TEST)
-    render.disable_state(render.STATE_CULL_FACE)
-    render.disable_state(render.STATE_BLEND)
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
     render.set_depth_mask(false)
     render.set_view(ctx:get_identity())
     render.set_projection(ctx:get_identity())
@@ -49,9 +50,9 @@ function M.execute(self, pool, ctx)
     ctx.v4_probe_params.w = shadow_steps
     ctx.pass_constants.u_probe_params = ctx.v4_probe_params
 
-    render.enable_texture(0, pool:get_rt("sdf_baked"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, pool:get_rt("sdf_dynamic"), render.BUFFER_COLOR0_BIT)
-    render.enable_texture(2, pool:get_rt("voxel_rad"), render.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, pool:get_rt("sdf_baked"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(1, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(2, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
 
     render.enable_material(self.material or "light_probes")
     ctx:draw_fullscreen(ctx.pass_constants)
