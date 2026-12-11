@@ -47,6 +47,7 @@ function M.execute(self, pool, ctx)
     ctx:apply_camera_to_constants(ctx.pass_constants)
     lights.apply_to_constants(ctx.pass_constants, environment)
     environment.apply_sdf_to_constants(ctx.pass_constants, ctx.v4_camera_pos)
+    environment.apply_h1_clipmap_to_constants(ctx.pass_constants)
 
     -- Bind shared pipeline buffers on Units 4..10 (Units 0..3 remain reserved for per-material textures)
     render.enable_texture(4, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)

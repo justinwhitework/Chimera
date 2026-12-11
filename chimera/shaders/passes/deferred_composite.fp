@@ -114,25 +114,28 @@ void main() {
     vec3 gi_hdr = diff_ao.rgb / max(vec3(1.0) - diff_ao.rgb, vec3(0.05));
     float shadow_vis = clamp(bilateral_upsample_vec4(tex_shadow, uv, lin_depth, N).r, 0.0, 1.0);
 
-    // Selective reflections + rough matte fallback
+    // Selective reflections + rough matte fallback (properly Fresnel-weighted)
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     vec3 F_env = fresnel_schlick_roughness(max(dot(N, V), 0.0), F0, roughness);
     vec3 R = reflect(-V, N);
-    vec3 sky_fallback = eval_sky_radiance(R) * F_env * (1.0 - roughness * 0.55) * 0.35;
+    vec3 fallback_env = eval_sky_radiance(R) * 0.25;
 
-    vec3 spec_ibl;
+    vec3 spec_env;
     if (u_composite_params.w > 0.5) {
-        vec3 spec_rt = textureLod(tex_specular, uv, 0.0).rgb;
-        float matte_w = smoothstep(0.55, 0.80, roughness);
-        spec_ibl = mix(spec_rt, sky_fallback, matte_w);
+        vec4 spec_s = textureLod(tex_specular, uv, 0.0);
+        float matte_w = smoothstep(0.45, 0.65, roughness);
+        float valid_w = clamp(spec_s.a, 0.0, 1.0);
+        spec_env = mix(fallback_env, spec_s.rgb, valid_w * (1.0 - matte_w));
     } else {
-        spec_ibl = sky_fallback;
+        spec_env = fallback_env;
     }
+    vec3 spec_ibl = spec_env * F_env * (1.0 - roughness * 0.55);
 
     float ao = clamp(baked_ao * diff_ao.a, 0.0, 1.0);
-    vec3 sky_amb = mix(u_sky_horizon.rgb, u_sky_zenith.rgb, 0.4) * (u_ambient_color.a * 0.12)
-                 + u_ambient_color.rgb * (u_ambient_color.a * 0.15);
-    vec3 indirect_diff = (gi_hdr + sky_amb) * albedo * (1.0 - metallic) * ao;
+    vec3 kD_env = (vec3(1.0) - F_env) * (1.0 - metallic);
+    vec3 sky_amb = mix(u_sky_horizon.rgb, u_sky_zenith.rgb, 0.4) * (u_ambient_color.a * 0.05)
+                 + u_ambient_color.rgb * (u_ambient_color.a * 0.08);
+    vec3 indirect_diff = (gi_hdr * CHIMERA_INV_PI + sky_amb) * albedo * kD_env * ao;
     vec3 emissive_col = albedo * emissive;
 
     // Direct Directional, Point & Spot lights

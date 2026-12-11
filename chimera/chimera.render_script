@@ -222,7 +222,7 @@ function update(self, dt)
         self.initialized_frame0 = true
     end
 
-    if not self.ctx.baked_sdf_uploaded then
+    if not self.ctx.baked_sdf_uploaded or self.ctx.frame_index <= 10 or (self.ctx.frame_index % 30) == 0 then
         upload_baked_sdf(self.pool, self.ctx)
     end
 

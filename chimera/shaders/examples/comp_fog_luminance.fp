@@ -1,5 +1,7 @@
 #version 140
 
+#define CHIMERA_SKIP_SDF_UBO
+#define CHIMERA_SKY_ONLY
 #include "/chimera/shaders/include/common.glsl"
 #include "/chimera/shaders/include/sdf_volume.glsl"
 #include "/chimera/shaders/include/lighting_common.glsl"
@@ -32,14 +34,12 @@ uniform chimera_camera_ubo {
     vec4 u_camera_pos;        // xyz = camera world position, w = 1.0
     vec4 u_screen_params;     // x = 1/full_w, y = 1/full_h, z = near_z, w = far_z
     vec4 u_proj_params;       // x = P[0][0], y = P[1][1], z = P[2][2], w = P[3][2]
-    vec4 u_frame_params;      // x = frame_index, y = time_sec, z = dt, w = profile_flags
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
+    vec4 u_frame_params;      // x = frame_index, y = time_sec, z = dt, w = history_valid
 };
 
 uniform u_fog_vol_ubo {
+    vec4 u_h1_cascades[4];
+    vec4 u_h1_rad_origins[4];
     vec4 u_fog_color;         // rgb = fog tint, a = albedo_boost
     vec4 u_fog_vol_params;    // x = density, y = height_falloff, z = hg_anisotropy, w = step_count
     vec4 u_fog_noise;         // x = noise_scale, y = wind_speed, z = edge_softness, w = time
@@ -88,11 +88,11 @@ void main() {
     float sun_len = length(u_sun_dir.xyz);
     bool has_sun = (sun_len > 0.0001 && u_sun_color.a > 0.0);
     vec3 L_sun = has_sun ? (-u_sun_dir.xyz / sun_len) : vec3(0.0, 1.0, 0.0);
-    float hg_g = clamp(u_fog_vol_params.z, -0.9, 0.9);
-    float hg_phase = has_sun ? (henyey_greenstein(dot(rd, L_sun), hg_g) * 4.0 * CHIMERA_PI) : 0.0;
-    vec3 sun_rad = has_sun ? (u_sun_color.rgb * u_sun_color.a * hg_phase) : vec3(0.0);
+    float hg_g = clamp(u_fog_vol_params.z, -0.85, 0.85);
+    float hg_phase = has_sun ? clamp(henyey_greenstein(dot(rd, L_sun), hg_g), 0.0, 1.0) : 0.0;
+    vec3 sun_rad = has_sun ? (u_sun_color.rgb * u_sun_color.a * hg_phase * 0.35) : vec3(0.0);
 
-    vec3 fog_albedo = u_fog_color.rgb * max(u_fog_color.a, 0.0);
+    vec3 fog_albedo = u_fog_color.rgb * clamp(u_fog_color.a, 0.0, 1.5);
     float base_density = max(u_fog_vol_params.x, 0.0);
     float height_falloff = max(u_fog_vol_params.y, 0.0);
     float noise_scale = max(u_fog_noise.x, 0.0);
@@ -113,20 +113,16 @@ void main() {
         float edge_fade = smoothstep(0.0, edge_soft, edge_dist);
         if (edge_fade <= 0.001) continue;
 
-        // Carve/modulate around primary SDF cascade (zero nested loops for HLSL 5.1)
-        bool in_sdf = cascade_in_bounds(0, p);
-        float sdf_fade = 1.0;
-        if (in_sdf) {
-            float d_sdf = sample_cascade_trilinear(tex_sdf_baked, 0, p).r;
-            sdf_fade = smoothstep(-0.05, 0.35, d_sdf);
-            if (sdf_fade <= 0.001) continue;
-        }
+        // Carve around H1 4-cascade geo_sdf (zero inner loops)
+        float d_sdf = h1_sample_geo_sdf(tex_sdf_dyn, p, u_h1_cascades).a;
+        float sdf_fade = smoothstep(-0.05, 0.35, d_sdf);
+        if (sdf_fade <= 0.001) continue;
 
         // Height falloff relative to volume bottom
         float height_rel = max(p.y - var_box_min.y, 0.0);
         float height_atten = exp(-height_falloff * height_rel);
 
-        // Optional animated 3D noise density modulation (single octave, no inner loop)
+        // Optional animated 3D noise density modulation
         float noise_mul = 1.0;
         if (noise_scale > 0.0001) {
             float n = noise3d(p * noise_scale + wind_offset);
@@ -136,21 +132,18 @@ void main() {
         float sigma_t = base_density * edge_fade * height_atten * noise_mul * sdf_fade;
         if (sigma_t <= 0.0001) continue;
 
-        // Volumetric irradiance: 3D Luminance SDF with automatic 3D Lightfield fallback
-        vec3 lum_irr = sample_luminance_sdf(tex_voxel_rad, tex_light_probes, p).rgb;
+        // Volumetric irradiance from H1 4-cascade radiosity_sdf (energy-conserved)
+        vec3 lum_irr = h1_sample_radiance(tex_voxel_rad, p, u_h1_rad_origins).rgb * (CHIMERA_INV_PI * 0.55);
 
-        // Sun in-scattering with Henyey-Greenstein phase + 1-tap directional SDF shadow probe
+        // Sun in-scattering with normalized HG phase + 1-tap H1 SDF shadow probe
         vec3 direct_sun = vec3(0.0);
         if (has_sun) {
-            float sun_vis = 1.0;
-            if (in_sdf) {
-                float d_sun = sample_cascade_trilinear(tex_sdf_baked, 0, p + L_sun * 2.0).r;
-                sun_vis = smoothstep(0.0, 0.75, d_sun);
-            }
+            float d_sun = h1_sample_geo_sdf(tex_sdf_dyn, p + L_sun * 2.5, u_h1_cascades).a;
+            float sun_vis = smoothstep(0.0, 0.85, d_sun);
             direct_sun = sun_rad * sun_vis;
         }
 
-        vec3 total_light = lum_irr + direct_sun;
+        vec3 total_light = min(lum_irr + direct_sun, vec3(3.0));
         float step_trans = exp(-sigma_t * dt);
 
         accum_radiance += transmittance * fog_albedo * total_light * (1.0 - step_trans);
