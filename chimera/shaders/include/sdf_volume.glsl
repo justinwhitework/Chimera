@@ -48,8 +48,8 @@ vec4 sample_cascade_trilinear(sampler2D tex_atlas, int idx, vec3 world_pos) {
     float y1 = min(y0 + 1.0, res_y - 1.0);
     float fy = y_clamped - y0;
 
-    vec4 s0 = texture(tex_atlas, cascade_slice_uv(idx, vf.xz, y0));
-    vec4 s1 = texture(tex_atlas, cascade_slice_uv(idx, vf.xz, y1));
+    vec4 s0 = textureLod(tex_atlas, cascade_slice_uv(idx, vf.xz, y0), 0.0);
+    vec4 s1 = textureLod(tex_atlas, cascade_slice_uv(idx, vf.xz, y1), 0.0);
     return mix(s0, s1, fy);
 }
 
@@ -188,8 +188,8 @@ vec4 sample_lum_grid(sampler2D tex_grid, vec3 world_pos) {
     float y0 = floor(y_clamped);
     float y1 = min(y0 + 1.0, res_y - 1.0);
     float fy = y_clamped - y0;
-    vec4 s0 = texture(tex_grid, lum_voxel_to_slice_uv(vf.xz, y0));
-    vec4 s1 = texture(tex_grid, lum_voxel_to_slice_uv(vf.xz, y1));
+    vec4 s0 = textureLod(tex_grid, lum_voxel_to_slice_uv(vf.xz, y0), 0.0);
+    vec4 s1 = textureLod(tex_grid, lum_voxel_to_slice_uv(vf.xz, y1), 0.0);
     return mix(s0, s1, fy);
 }
 

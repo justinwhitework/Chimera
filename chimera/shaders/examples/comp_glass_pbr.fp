@@ -50,13 +50,14 @@ void main() {
         N = -N;
     }
 
+    vec3 dp1 = dFdx(v_world_pos);
+    vec3 dp2 = dFdy(v_world_pos);
+    vec2 duv1 = dFdx(v_uv);
+    vec2 duv2 = dFdy(v_uv);
+
     vec3 tn_raw = texture(tex_normal, v_uv).xyz;
     if (tn_raw.r + tn_raw.g + tn_raw.b < 2.95) {
         vec3 tn = tn_raw * 2.0 - 1.0;
-        vec3 dp1 = dFdx(v_world_pos);
-        vec3 dp2 = dFdy(v_world_pos);
-        vec2 duv1 = dFdx(v_uv);
-        vec2 duv2 = dFdy(v_uv);
         vec3 dp2perp = cross(dp2, N);
         vec3 dp1perp = cross(N, dp1);
         vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
@@ -97,7 +98,8 @@ void main() {
     vec3 refracted = vec3(bg_r, bg_g, bg_b) * transmittance;
 
     float NdotV = max(dot(N, V), 0.0);
-    float f0_scalar = pow((ior - 1.0) / (ior + 1.0), 2.0);
+    float r0 = (ior - 1.0) / (ior + 1.0);
+    float f0_scalar = r0 * r0;
     vec3 F = fresnel_schlick_roughness(NdotV, vec3(f0_scalar), frost);
     float rim = pow(clamp(1.0 - NdotV, 0.0, 1.0), max(u_glass_params1.x, 0.5));
 
@@ -130,7 +132,7 @@ void main() {
         + specular_total
         + tint_rgb * rim * 0.15 * opacity;
 
-    final_color += texture(tex_gbuffer_normal, screen_uv).rgb * min(u_screen_params.x, 0.0);
+    final_color += textureLod(tex_gbuffer_normal, screen_uv, 0.0).rgb * min(u_screen_params.x, 0.0);
 
     float out_alpha = clamp(albedo_tex.a * mask_val, 0.0, 1.0);
     out_frag_color = vec4(final_color, out_alpha);

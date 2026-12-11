@@ -54,7 +54,7 @@ vec2 compute_refraction_uv(vec2 screen_uv, vec3 N_view, float ior_offset, float 
 
 vec3 sample_frosted_background(sampler2D tex_bg, vec2 uv, vec2 texel_size, float roughness, float seed) {
     if (roughness <= 0.02) {
-        return texture(tex_bg, uv).rgb;
+        return textureLod(tex_bg, uv, 0.0).rgb;
     }
     float radius = roughness * roughness * 18.0;
     float ang = seed * 6.2831853;
@@ -63,11 +63,11 @@ vec3 sample_frosted_background(sampler2D tex_bg, vec2 uv, vec2 texel_size, float
     vec2 d0 = vec2(cs, sn) * texel_size * radius;
     vec2 d1 = vec2(-sn, cs) * texel_size * radius;
 
-    vec3 c = texture(tex_bg, uv).rgb * 0.36;
-    c += texture(tex_bg, clamp(uv + d0, vec2(0.002), vec2(0.998))).rgb * 0.16;
-    c += texture(tex_bg, clamp(uv - d0, vec2(0.002), vec2(0.998))).rgb * 0.16;
-    c += texture(tex_bg, clamp(uv + d1, vec2(0.002), vec2(0.998))).rgb * 0.16;
-    c += texture(tex_bg, clamp(uv - d1, vec2(0.002), vec2(0.998))).rgb * 0.16;
+    vec3 c = textureLod(tex_bg, uv, 0.0).rgb * 0.36;
+    c += textureLod(tex_bg, clamp(uv + d0, vec2(0.002), vec2(0.998)), 0.0).rgb * 0.16;
+    c += textureLod(tex_bg, clamp(uv - d0, vec2(0.002), vec2(0.998)), 0.0).rgb * 0.16;
+    c += textureLod(tex_bg, clamp(uv + d1, vec2(0.002), vec2(0.998)), 0.0).rgb * 0.16;
+    c += textureLod(tex_bg, clamp(uv - d1, vec2(0.002), vec2(0.998)), 0.0).rgb * 0.16;
     return c;
 }
 
