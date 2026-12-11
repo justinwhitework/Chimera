@@ -114,6 +114,8 @@ graphics = {
     BLEND_FACTOR_SRC_ALPHA = 1,
     BLEND_FACTOR_ONE_MINUS_SRC_ALPHA = 2,
     BLEND_FACTOR_ONE = 3,
+    COMPARE_FUNC_ALWAYS = 1,
+    COMPARE_FUNC_LEQUAL = 2,
 }
 
 render = {
@@ -139,10 +141,15 @@ function render.set_render_target(rt) mock_state.current_rt = rt end
 function render.set_viewport(x, y, w, h) end
 function render.set_view(m) end
 function render.set_projection(m) end
-function render.set_depth_mask(b) end
+function render.set_depth_mask(b) mock_state.depth_mask = b end
+function render.set_depth_func(f) mock_state.depth_func = f end
 function render.clear(tbl) mock_state.clears = mock_state.clears + 1 end
-function render.enable_state(s) end
-function render.disable_state(s) end
+function render.enable_state(s)
+    if s == graphics.STATE_DEPTH_TEST then mock_state.depth_test = true end
+end
+function render.disable_state(s)
+    if s == graphics.STATE_DEPTH_TEST then mock_state.depth_test = false end
+end
 function render.set_cull_face(f) end
 function render.set_blend_func(a, b) end
 function render.enable_texture(unit, rt, bit)
@@ -167,6 +174,9 @@ function render.draw(pred, opts)
         material = mock_state.active_material,
         rt = mock_state.current_rt and mock_state.current_rt.name or "nil",
         constants = opts and opts.constants,
+        depth_test = mock_state.depth_test,
+        depth_func = mock_state.depth_func,
+        depth_mask = mock_state.depth_mask,
     }
 end
 
@@ -194,6 +204,7 @@ local function count_bound_textures()
 end
 
 local chimera = require("chimera.chimera")
+local fx_aa = require("chimera.examples.effects.fx_aa")
 local fx_bloom = require("chimera.examples.effects.fx_bloom")
 local fx_tonemap = require("chimera.examples.effects.fx_tonemap")
 local environment = require("chimera.core.environment")
@@ -208,7 +219,7 @@ chunk()
 local rs_self = {}
 rs_env.init(rs_self)
 
-print("[Test 1] Default 'balanced' profile & empty 'postfx' chain...")
+print("[Test 1] Default H1 'balanced' profile & empty 'postfx' chain...")
 local pname, pmanifest = chimera.get_profile()
 assert_eq(pname, "balanced", "Default profile")
 assert_eq(#chimera.get_chain("postfx"), 0, "postfx chain empty by default")
@@ -218,10 +229,29 @@ reset_frame_counters()
 rs_env.update(rs_self, 0.016)
 assert_eq(count_bound_textures(), 0, "No leaked bound textures after balanced frame")
 assert_eq(mock_state.active_material, nil, "No active material left bound")
-assert_true(mock_state.materials_used["ssr_reservoir"] == 1, "balanced runs SSR")
-assert_true(mock_state.materials_used["sdf_dynamic"] == nil, "balanced skips dynamic SDF")
-assert_true(mock_state.materials_used["radiance_inject"] == nil, "balanced skips radiance inject")
+assert_true(mock_state.materials_used["reflections"] == 1, "balanced runs H1 selective reflections")
+assert_true(mock_state.materials_used["sdf_dynamic"] == 1, "balanced runs H1 dynamic depth-SDF merge")
+assert_true(mock_state.materials_used["light_probes"] == 1, "balanced runs lightfield on warmup rebuild")
+assert_true(mock_state.materials_used["radiance_inject"] == 1, "balanced runs radiance inject on warmup rebuild")
+assert_true(mock_state.materials_used["hiz_downsample"] == nil, "balanced skips Hi-Z by default (H1)")
 assert_true(mock_state.materials_used["fx_bloom_extract"] == nil, "empty postfx runs zero bloom")
+
+-- Verify pass_composite hardware depth transfer state and pass_transparent LEQUAL state
+local composite_draw, fwd_trans_draw
+for _, d in ipairs(mock_state.draws) do
+    if d.material == "deferred_composite" then
+        composite_draw = d
+    elseif d.tags and d.tags[1] == "transparent_forward" then
+        fwd_trans_draw = d
+    end
+end
+assert_true(composite_draw ~= nil, "deferred_composite draw recorded")
+assert_eq(composite_draw.depth_test, true, "pass_composite enables depth test for gl_FragDepth write")
+assert_eq(composite_draw.depth_func, graphics.COMPARE_FUNC_ALWAYS, "pass_composite uses COMPARE_FUNC_ALWAYS")
+assert_eq(composite_draw.depth_mask, true, "pass_composite writes depth mask")
+assert_true(fwd_trans_draw ~= nil, "transparent_forward draw recorded")
+assert_eq(fwd_trans_draw.depth_test, true, "transparent_forward depth-tests against transferred lit depth")
+assert_eq(fwd_trans_draw.depth_func, graphics.COMPARE_FUNC_LEQUAL, "transparent_forward uses COMPARE_FUNC_LEQUAL")
 
 print("[Test 2] Scalability profiles: fast, quality, ultra...")
 assert_true(chimera.set_profile("fast"))
@@ -230,32 +260,36 @@ assert_eq(rs_self.pool:get_handle("diffuse").scale, "DIV8", "fast diffuse scale"
 assert_eq(environment.is_luminance_enabled(), false, "fast uses Lightfield fallback")
 reset_frame_counters()
 rs_env.update(rs_self, 0.016)
-assert_true(mock_state.materials_used["ssr_reservoir"] == nil, "fast skips SSRT reflections")
+assert_true(mock_state.materials_used["reflections"] == nil, "fast skips SSRT reflections")
+assert_true(mock_state.materials_used["sdf_dynamic"] == nil, "fast skips dynamic SDF")
 assert_eq(count_bound_textures(), 0, "No leaked bound textures after fast frame")
 
 assert_true(chimera.set_profile("quality"))
-assert_eq(rs_self.pool:get_handle("shadow").scale, "HALF", "quality shadow scale")
+assert_eq(rs_self.pool:get_handle("shadow").scale, "QUARTER", "quality shadow scale")
 assert_eq(rs_self.pool:get_handle("diffuse").scale, "QUARTER", "quality diffuse scale")
+assert_eq(rs_self.pool:get_handle("specular").scale, "HALF", "quality specular scale")
 assert_eq(environment.is_luminance_enabled(), true, "quality enables luminance volume")
 reset_frame_counters()
 rs_env.update(rs_self, 0.016)
 assert_true(mock_state.materials_used["sdf_dynamic"] == 1, "quality runs dynamic SDF")
-assert_true(mock_state.materials_used["radiance_inject"] == 1, "quality runs radiance inject")
 assert_eq(count_bound_textures(), 0, "No leaked bound textures after quality frame")
 
 assert_true(chimera.set_profile("ultra"))
 assert_eq(rs_self.pool:get_handle("shadow").scale, "HALF", "ultra shadow scale")
 assert_eq(rs_self.pool:get_handle("diffuse").scale, "HALF", "ultra diffuse scale")
+assert_eq(rs_self.pool:get_handle("specular").scale, "FULL", "ultra specular scale")
 reset_frame_counters()
 rs_env.update(rs_self, 0.016)
 assert_eq(count_bound_textures(), 0, "No leaked bound textures after ultra frame")
 
-print("[Test 3] Built-in 'postfx' Filter Chain (fx_bloom + fx_tonemap)...")
+print("[Test 3] Built-in 'postfx' Filter Chain (fx_aa + fx_bloom + fx_tonemap)...")
+chimera.add_to_chain("postfx", fx_aa.new({ denoise_strength = 0.65, fxaa_strength = 0.75 }))
 chimera.add_to_chain("postfx", fx_bloom.new({ threshold = 1.1, intensity = 0.65 }))
 chimera.add_to_chain("postfx", fx_tonemap.new({ exposure = 1.1, curve = "agx" }))
-assert_eq(#chimera.get_chain("postfx"), 2, "postfx has 2 effects")
+assert_eq(#chimera.get_chain("postfx"), 3, "postfx has 3 effects")
 reset_frame_counters()
 rs_env.update(rs_self, 0.016)
+assert_true(mock_state.materials_used["fx_aa"] == 1, "fx_aa executed")
 assert_true(mock_state.materials_used["fx_bloom_extract"] == 1, "fx_bloom executed")
 assert_true(mock_state.materials_used["fx_bloom_blur"] == 2, "fx_bloom 2-pass blur executed")
 assert_true(mock_state.materials_used["fx_bloom_composite"] == 1, "fx_bloom composite executed")
@@ -303,12 +337,22 @@ assert_eq(cb.u_sdf_meta.x, 8, "8 SDF cascades packed")
 assert_eq(cb.u_sdf_meta.y, 0, "Lightfield fallback active when luminance_enabled=false")
 assert_eq(cb.u_sdf_meta.w, 1, "Dynamic cascade index is 1 (0-based)")
 
-print("[Test 6] Lights, Environment, Window Resize & Debug Views...")
+print("[Test 6] Lights (Incl. Area Box), Environment, Window Resize & Debug Views...")
 chimera.set_sun({ dir = vmath.vector3(0, -1, 0), intensity = 3.0 })
 local pid = chimera.add_point_light({ pos = vmath.vector3(1, 2, 3), radius = 10, intensity = 5 })
 assert_true(pid ~= nil, "Point light added")
 local sid = chimera.add_spot_light({ pos = vmath.vector3(0, 4, 0), dir = vmath.vector3(0, -1, 0), radius = 12, intensity = 4 })
 assert_true(sid ~= nil, "Spot light added")
+local aid = chimera.add_area_box_light({
+    pos = vmath.vector3(2, 3, -1),
+    half_extents = vmath.vector3(1.5, 0.25, 1.5),
+    falloff = 6.0,
+    color = vmath.vector3(1.0, 0.85, 0.6),
+    intensity = 3.5,
+})
+assert_true(aid ~= nil, "Area Box light added")
+assert_true(chimera.update_area_box_light(aid, { intensity = 4.2 }), "Area Box light updated")
+chimera.configure_baked_sdf({ -48.0, -4.5, -16.0 }, 0.5)
 chimera.set_sky({ zenith = vmath.vector3(0.1, 0.2, 0.5) })
 chimera.set_exposure(1.25)
 
@@ -327,16 +371,25 @@ assert_eq(count_bound_textures(), 0, "No leaked bound textures in debug mode")
 
 local stats = chimera.get_stats()
 assert_eq(stats.sdf_cascades, 8, "Stats report 8 SDF cascades")
+assert_eq(stats.area_lights, 1, "Stats report 1 Area Box light")
 assert_true(stats.pass_count >= 12, "Stats report all main passes")
+chimera.remove_area_box_light(aid)
+assert_eq(chimera.get_stats().area_lights, 0, "Area Box light removed")
 
-print("[Test 7] Runtime luminance toggle & hot-swap pass/profile...")
+print("[Test 7] Runtime luminance toggle, Slice 3 cadence & hot-swap pass/profile...")
 chimera.set_profile("balanced")
-assert_eq(environment.is_luminance_enabled(), false, "balanced starts with luminance off")
-chimera.set_luminance_enabled(true)
-assert_eq(environment.is_luminance_enabled(), true, "luminance toggled on")
+assert_eq(environment.is_luminance_enabled(), true, "balanced starts with luminance on (H1)")
+chimera.set_luminance_enabled(false)
+assert_eq(environment.is_luminance_enabled(), false, "luminance toggled off")
 reset_frame_counters()
 rs_env.update(rs_self, 0.016)
-assert_true(mock_state.materials_used["radiance_inject"] == 1, "radiance_inject runs when luminance toggled on")
+assert_true(mock_state.materials_used["radiance_inject"] == nil, "radiance_inject skipped when luminance toggled off")
+
+chimera.set_luminance_enabled(true)
+chimera.notify_camera_cut()
+reset_frame_counters()
+rs_env.update(rs_self, 0.016)
+assert_true(mock_state.materials_used["radiance_inject"] == 1, "radiance_inject runs on camera cut rebuild")
 
 local custom_rt_denoise_ran = false
 local orig_denoise = chimera.get_pass("rt_denoise").execute

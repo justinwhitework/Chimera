@@ -32,17 +32,47 @@ def strip_comments(src: str) -> str:
     return src
 
 
-def collect_includes(src: str, seen=None):
+def preprocess_ifdefs(src: str, defines: set) -> str:
+    """Minimal #define / #ifndef preprocessor supporting single-level include guards."""
+    out = []
+    skip_stack = []
+    for line in src.splitlines():
+        st = line.strip()
+        m_def = re.match(r"#define\s+([A-Za-z_][A-Za-z0-9_]*)\s*$", st)
+        if m_def and not any(skip_stack):
+            defines.add(m_def.group(1))
+            out.append(line)
+            continue
+        m_ifndef = re.match(r"#ifndef\s+([A-Za-z_][A-Za-z0-9_]*)", st)
+        if m_ifndef:
+            skip_stack.append(m_ifndef.group(1) in defines)
+            continue
+        m_ifdef = re.match(r"#ifdef\s+([A-Za-z_][A-Za-z0-9_]*)", st)
+        if m_ifdef:
+            skip_stack.append(m_ifdef.group(1) not in defines)
+            continue
+        if st.startswith("#endif"):
+            if skip_stack:
+                skip_stack.pop()
+            continue
+        if not any(skip_stack):
+            out.append(line)
+    return "\n".join(out)
+
+
+def collect_includes(src: str, seen=None, defines=None):
     if seen is None:
         seen = set()
-    combined = src
+    if defines is None:
+        defines = set()
+    combined = preprocess_ifdefs(src, defines)
     for inc in re.findall(r'#include\s+"([^"]+)"', src):
         if inc not in seen:
             seen.add(inc)
             p = resolve_res_path(inc)
             if os.path.isfile(p):
                 with open(p, "r", encoding="utf-8") as f:
-                    combined += "\n" + collect_includes(f.read(), seen)
+                    combined += "\n" + collect_includes(f.read(), seen, defines)
     return combined
 
 
@@ -101,7 +131,7 @@ def parse_shader_contracts(shader_path: str):
                 rows = 4 if ty == "mat4" else cnt
                 ubo_fields[uname] = (ty, rows)
 
-    return samplers, ubo_fields, errors
+    return samplers, ubo_fields, errors, full_src
 
 
 def parse_material(mat_path: str):
@@ -149,8 +179,15 @@ def main():
             full = os.path.join(dirpath, fn)
             if fn.endswith((".vp", ".fp")):
                 shader_count += 1
-                _, _, s_errs = parse_shader_contracts(full)
+                s_samplers, _, s_errs, _ = parse_shader_contracts(full)
                 errors.extend(s_errs)
+                if fn.endswith(".fp") and (
+                    os.sep + "passes" + os.sep in full
+                    or os.sep + "debug" + os.sep in full
+                    or fn.startswith("fx_")
+                ):
+                    if len(s_samplers) > 8:
+                        errors.append(f"{full}: declares {len(s_samplers)} samplers (Defold 8-sampler limit exceeded)")
             elif fn.endswith(".glsl"):
                 with open(full, "r", encoding="utf-8") as f:
                     src = strip_comments(f.read())
@@ -184,14 +221,34 @@ def main():
                 errors.append(f"{mpath}: missing fragment_program {fp_res}")
                 continue
 
-            vp_samplers, vp_ubos, _ = parse_shader_contracts(resolve_res_path(vp_res))
-            fp_samplers, fp_ubos, _ = parse_shader_contracts(resolve_res_path(fp_res))
+            vp_samplers, vp_ubos, _, vp_src = parse_shader_contracts(resolve_res_path(vp_res))
+            fp_samplers, fp_ubos, _, fp_src = parse_shader_contracts(resolve_res_path(fp_res))
 
             expected_samplers = vp_samplers + fp_samplers
             if mat_samplers != expected_samplers:
                 errors.append(
                     f"{mpath}: sampler mismatch!\n  material: {mat_samplers}\n  shader:   {expected_samplers}"
                 )
+
+            # Strict unused-constant & unused-sampler audit on pass, effect & debug materials
+            # (example comp_* surface/volume materials intentionally reserve dummy samplers 0..3 for fixed unit slots 4..10)
+            is_pass_or_debug = (
+                os.sep + "materials" + os.sep + "passes" + os.sep in mpath
+                or os.sep + "debug" + os.sep in mpath
+            )
+            if is_pass_or_debug:
+                combined_src = vp_src + "\n" + fp_src
+                for sname in mat_samplers:
+                    if len(re.findall(rf"\b{re.escape(sname)}\b", combined_src)) < 2:
+                        errors.append(f"{mpath}: sampler '{sname}' is declared in material/shader but never referenced in shader body")
+
+                for uname in v_consts.keys():
+                    if len(re.findall(rf"\b{re.escape(uname)}\b", vp_src)) < 2:
+                        errors.append(f"{mpath}: vertex_constant '{uname}' is unused in vertex shader")
+
+                for uname in f_consts.keys():
+                    if len(re.findall(rf"\b{re.escape(uname)}\b", fp_src)) < 2:
+                        errors.append(f"{mpath}: fragment_constant '{uname}' is unused in fragment shader (Defold WARNING:GAMESYS)")
 
             for uname, (ty, rows) in vp_ubos.items():
                 if uname not in v_consts:

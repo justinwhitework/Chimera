@@ -9,23 +9,10 @@ uniform sampler2D tex_input;
 uniform sampler2D tex_gbuffer_normal;
 uniform sampler2D tex_gbuffer_depth;
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
 uniform filter_params_ubo {
+    vec4 u_proj_params;
     vec4 u_filter_params; // x = phi_color, y = depth_sigma, z = normal_power, w = step_size
-};
-
-uniform filter_texel_ubo {
-    vec4 u_filter_texel; // x = inv_w, y = inv_h, z = 0.0, w = 0.0
+    vec4 u_filter_texel;  // x = inv_w, y = inv_h, z = 0.0, w = 0.0
 };
 
 void main() {

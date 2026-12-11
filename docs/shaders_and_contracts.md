@@ -16,7 +16,8 @@ This document is the **single source of truth** for all GLSL shaders, `#include`
    - `#include "/chimera/shaders/include/transparent_common.glsl"`
 4. **UBO Types**: **NEVER** declare bare `int`, `float`, or `bool` inside `uniform ... { ... }` blocks. Defold binds `vec4`, `vec4[N]`, and `mat4` reliably across Lua `constant_buffer` and `.material` `CONSTANT_TYPE_USER`. Store all scalar counts/flags inside `vec4` components.
 5. **Vertex vs. Fragment UBO Separation**: Do not share the exact same `uniform <name>` block across both `.vp` and `.fp` of the same material unless declared identically in both `vertex_constants` and `fragment_constants`. Prefer keeping vertex-only constants (`mtx_worldviewproj`, `mtx_world`, `mtx_view`, `mtx_proj`, `u_vs_prev_view_proj`, `u_vs_billboard`, `u_vs_wind`) in `.vp` and fragment UBOs in `.fp`.
-6. **Sampler Order**: Defold binds `render.enable_texture(unit, rt, buffer)` in the exact 0-based declaration order of `samplers { name: "..." }` in `.material` (even if the compiler strips unused samplers, always declare and bind in exact matching order and actually reference or keep order consistent).
+6. **Sampler Order & 8-Sampler Limit**: Defold binds `render.enable_texture(unit, rt, buffer)` in the exact 0-based declaration order of `samplers { name: "..." }` in `.material`. Pass, post-effect, and debug shaders must declare at most **8** `sampler2D` uniforms, and every declared constant and sampler in a `.material` must be referenced by its shader (unused entries are stripped by `glslc`/`spirv-cross` and trigger `WARNING:GAMESYS`).
+   - Pass shaders that use only the H1 4-cascade `1024×1024` clipmap or sky constants can define `#define CHIMERA_SKIP_SDF_UBO` before including `sdf_volume.glsl` and `#define CHIMERA_SKY_ONLY` before including `lighting_common.glsl` so unused UBO members are excluded cleanly.
 
 ---
 
@@ -90,7 +91,10 @@ uniform chimera_lights_ubo {
 };
 ```
 Helpers:
-- `vec3 eval_hemisphere_sky(vec3 dir)`
+- `eval_sky_radiance(vec3 rd)` / `eval_hemisphere_sky(vec3 dir)`
+- `point_light_attenuation(float dist, float radius)`
+- `eval_area_box_attenuation(vec3 world_pos, vec3 box_center, vec3 half_extents, float falloff, out vec3 out_to_light)`
+- `eval_halftone_factor(vec2 frag_coord, float lit_term, float strength, float cell_px)`
 - `struct DirectLightResult { vec3 diffuse; vec3 specular; vec3 total; };`
 - `DirectLightResult eval_pbr_direct(vec3 world_pos, vec3 N, vec3 V, vec3 albedo, float roughness, float metallic, float sun_shadow_vis)`
 - `vec3 eval_subsurface_direct(vec3 world_pos, vec3 N, vec3 V, vec3 albedo, vec3 sss_tint, float wrap, float sun_shadow_vis)`

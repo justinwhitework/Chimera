@@ -5,32 +5,28 @@ out vec4 frag_color;
 
 #include "/chimera/shaders/include/common.glsl"
 #include "/chimera/shaders/include/lighting_common.glsl"
-#include "/chimera/shaders/include/sdf_volume.glsl"
-
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
 
 uniform u_composite_ubo {
+    mat4 u_mtx_inv_view_proj;
+    vec4 u_camera_pos;
+    vec4 u_proj_params;
     vec4 u_composite_params; // x = halftone_cell_px, y = halftone_thresh, z = halftone_strength, w = ssr_enabled (0/1)
 };
 
-uniform sampler2D tex_gbuffer_albedo;
-uniform sampler2D tex_gbuffer_pbr;
-uniform sampler2D tex_gbuffer_depth;
-uniform sampler2D tex_diffuse;
-uniform sampler2D tex_specular;
-uniform sampler2D tex_shadow;
-uniform sampler2D tex_gbuffer_normal;
-uniform sampler2D tex_gbuffer_pos;
-uniform sampler2D tex_light_probes;
+uniform chimera_area_lights_ubo {
+    vec4 u_area_pos[4];   // xyz = box center, w = active (> 0.5)
+    vec4 u_area_ext[4];   // xyz = half extents, w = falloff
+    vec4 u_area_color[4]; // rgb = color, a = intensity
+};
+
+uniform sampler2D tex_gbuffer_albedo; // COLOR0: rgb = linear albedo, a = shading_id
+uniform sampler2D tex_gbuffer_pbr;    // COLOR2: r = ao, g = roughness, b = metallic, a = emissive / 16
+uniform sampler2D tex_gbuffer_depth;  // DEPTH
+uniform sampler2D tex_diffuse;        // QUARTER RGBA8: rgb = Reinhard SSGI, a = SSAO
+uniform sampler2D tex_specular;       // HALF RGBA16F: SSRT/SDFRT reflections
+uniform sampler2D tex_shadow;         // QUARTER RGBA8: r = denoised sun shadow visibility
+uniform sampler2D tex_gbuffer_normal; // COLOR1: rg = oct normal
+uniform sampler2D tex_gbuffer_pos;    // COLOR3: rgb = world pos, a = linear depth
 
 vec4 bilateral_upsample_vec4(sampler2D tex_src, vec2 uv, float center_d, vec3 center_N) {
     vec2 dim = vec2(textureSize(tex_src, 0));
@@ -77,12 +73,15 @@ vec4 bilateral_upsample_vec4(sampler2D tex_src, vec2 uv, float center_d, vec3 ce
 void main() {
     vec2 uv = var_texcoord0;
     float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
+    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
     float exposure = max(u_sky_zenith.a, 0.001);
 
-    if (raw_d >= 0.9999) {
-        vec3 view_ray = normalize(reconstruct_view_pos(uv, 0.5, u_proj_params));
-        vec3 world_ray = normalize((u_mtx_inv_view * vec4(view_ray, 0.0)).xyz);
-        vec3 sky = eval_hemisphere_sky(world_ray) * exposure;
+    // Transfer hardware depth buffer to lit RT for Pass 4B forward composite depth testing
+    gl_FragDepth = raw_d;
+
+    if (raw_d >= 0.9999 || pos_depth.a <= 0.001) {
+        vec3 world_ray = reconstruct_view_ray(uv, u_mtx_inv_view_proj, u_camera_pos.xyz);
+        vec3 sky = eval_sky_radiance(world_ray) * exposure;
         frag_color = vec4(sky, 1.0);
         return;
     }
@@ -95,86 +94,81 @@ void main() {
     float baked_ao = pbr.r;
     float roughness = clamp(pbr.g, 0.04, 1.0);
     float metallic = clamp(pbr.b, 0.0, 1.0);
-    float emissive = pbr.a;
+    float emissive = pbr.a * 16.0;
 
-    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
-    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
-    vec3 world_pos = pos_depth.rgb;
-    float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
-    vec3 V = normalize(u_camera_pos.xyz - world_pos);
-
-    // Unlit Emissive fast-path
-    if (shading_id == 4) {
-        float boost = max(1.0, 1.0 + emissive * 7.0);
+    // Unlit / Emissive override (H1 shading_id == 3, plus 4 for legacy compatibility)
+    if (shading_id == 3 || shading_id == 4) {
+        float boost = max(emissive, 1.0);
         frag_color = vec4(albedo * boost * exposure, 1.0);
         return;
     }
 
-    // Bilateral depth/oct-normal upsampling of diffuse GI+AO and shadows
+    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
+    vec3 world_pos = pos_depth.rgb;
+    float lin_depth = pos_depth.a;
+    vec3 V = normalize(u_camera_pos.xyz - world_pos);
+
+    // 4-tap joint bilateral upsample of quarter-res diffuse/AO & sun visibility
     vec4 diff_ao = bilateral_upsample_vec4(tex_diffuse, uv, lin_depth, N);
+    // Invert Reinhard tone-pack applied in diffuse_gi.fp for RGBA8 storage
+    vec3 gi_hdr = diff_ao.rgb / max(vec3(1.0) - diff_ao.rgb, vec3(0.05));
     float shadow_vis = clamp(bilateral_upsample_vec4(tex_shadow, uv, lin_depth, N).r, 0.0, 1.0);
+
+    // Selective reflections + rough matte fallback
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 F_env = fresnel_schlick_roughness(max(dot(N, V), 0.0), F0, roughness);
+    vec3 R = reflect(-V, N);
+    vec3 sky_fallback = eval_sky_radiance(R) * F_env * (1.0 - roughness * 0.55) * 0.35;
 
     vec3 spec_ibl;
     if (u_composite_params.w > 0.5) {
-        spec_ibl = bilateral_upsample_vec4(tex_specular, uv, lin_depth, N).rgb;
+        vec3 spec_rt = textureLod(tex_specular, uv, 0.0).rgb;
+        float matte_w = smoothstep(0.55, 0.80, roughness);
+        spec_ibl = mix(spec_rt, sky_fallback, matte_w);
     } else {
-        vec3 R = reflect(-V, N);
-        vec3 lf_irr = sample_lightfield(tex_light_probes, world_pos + R * 1.5).rgb;
-        vec3 sky_refl = eval_hemisphere_sky(R);
-        vec3 env_refl = mix(sky_refl, lf_irr + sky_refl * 0.35, clamp(1.0 - roughness * 0.3, 0.3, 0.85));
-        vec3 F0 = mix(vec3(0.04), albedo, metallic);
-        vec3 F = fresnel_schlick_roughness(max(dot(N, V), 0.0), F0, roughness);
-        spec_ibl = env_refl * F * (1.0 - roughness * 0.55);
+        spec_ibl = sky_fallback;
     }
 
     float ao = clamp(baked_ao * diff_ao.a, 0.0, 1.0);
-    vec3 lightfield_irr = sample_lightfield(tex_light_probes, world_pos + N * 0.25).rgb;
-    vec3 indirect_diff = (diff_ao.rgb + lightfield_irr * 0.35) * albedo * (1.0 - metallic) * ao;
-    vec3 emissive_col = albedo * (emissive * 4.0);
+    vec3 sky_amb = mix(u_sky_horizon.rgb, u_sky_zenith.rgb, 0.4) * (u_ambient_color.a * 0.12)
+                 + u_ambient_color.rgb * (u_ambient_color.a * 0.15);
+    vec3 indirect_diff = (gi_hdr + sky_amb) * albedo * (1.0 - metallic) * ao;
+    vec3 emissive_col = albedo * emissive;
 
+    // Direct Directional, Point & Spot lights
     DirectLightResult d = eval_pbr_direct(world_pos, N, V, albedo, roughness, metallic, shadow_vis);
-    vec3 out_color = vec3(0.0);
 
+    // Direct Area Box lights
+    for (int i = 0; i < 4; ++i) {
+        if (u_area_pos[i].w <= 0.5) continue;
+        vec3 L_area;
+        float att = eval_area_box_attenuation(
+            world_pos, u_area_pos[i].xyz, u_area_ext[i].xyz, u_area_ext[i].w, L_area
+        );
+        if (att > 0.0001) {
+            vec3 rad = u_area_color[i].rgb * u_area_color[i].a * att;
+            chimera_accum_pbr_light(N, V, L_area, rad, albedo, roughness, metallic, F0, d.diffuse, d.specular);
+        }
+    }
+
+    vec3 out_color;
     if (shading_id == 0) {
-        // Stylized PBR + 45deg Halftone
-        float cell_px = max(u_composite_params.x, 2.0);
-        float ht_thresh = u_composite_params.y;
+        // Stylized Halftone PBR
+        float cell_px = max(u_composite_params.x, 3.0);
         float ht_strength = clamp(u_composite_params.z, 0.0, 1.0);
-
-        vec2 p45 = vec2(gl_FragCoord.x + gl_FragCoord.y, gl_FragCoord.y - gl_FragCoord.x) * 0.70710678 / cell_px;
-        vec2 grid = fract(p45) - 0.5;
-        float dist_dot = length(grid);
-
-        float shade = clamp(luma(d.diffuse) / max(luma(albedo) + 0.01, 0.1), 0.0, 1.0);
-        float dot_radius = clamp((ht_thresh - shade) / max(ht_thresh, 0.01), 0.0, 1.0) * 0.45;
-        float ht_mask = 1.0 - smoothstep(dot_radius - 0.06, dot_radius + 0.06, dist_dot);
-        float ht_factor = mix(1.0, 1.0 - ht_mask * 0.65, ht_strength);
-
-        out_color = (d.diffuse + indirect_diff) * ht_factor + d.specular + spec_ibl * ao + emissive_col;
+        float sun_len = length(u_sun_dir.xyz);
+        vec3 L_sun = (sun_len > 0.0001) ? (-u_sun_dir.xyz / sun_len) : vec3(0.0, 1.0, 0.0);
+        float lit_term = clamp(dot(N, L_sun), 0.0, 1.0) * shadow_vis;
+        float ht_factor = eval_halftone_factor(gl_FragCoord.xy, lit_term, ht_strength, cell_px);
+        float mod_scale = (lit_term > 0.001) ? (ht_factor / max(lit_term, 0.001)) : 1.0;
+        out_color = d.diffuse * clamp(mod_scale, 0.35, 1.15) + indirect_diff + d.specular + spec_ibl * ao + emissive_col;
     } else if (shading_id == 2) {
         // Subsurface / Foliage
         vec3 sss_tint = albedo * vec3(0.45, 0.85, 0.35);
         vec3 sss = eval_subsurface_direct(world_pos, N, V, albedo, sss_tint, 0.45, shadow_vis);
         out_color = d.diffuse + sss * 0.65 + indirect_diff + d.specular + spec_ibl * ao + emissive_col;
-    } else if (shading_id == 3) {
-        // Clearcoat / Metal
-        float coat_f = fresnel_schlick(max(dot(N, V), 0.0), vec3(0.04)).r;
-        vec3 coat_sun = vec3(0.0);
-        float sun_len = length(u_sun_dir.xyz);
-        if (sun_len > 0.0001 && u_sun_color.a > 0.0 && shadow_vis > 0.0001) {
-            vec3 L_sun = -u_sun_dir.xyz / sun_len;
-            float NdotL = max(dot(N, L_sun), 0.0);
-            if (NdotL > 0.0) {
-                vec3 H = normalize(V + L_sun);
-                float coat_ndf = distribution_ggx(N, H, 0.06);
-                float coat_g = geometry_smith(N, V, L_sun, 0.06);
-                float coat_spec = (coat_ndf * coat_g * coat_f) / max(4.0 * max(dot(N, V), 0.001) * NdotL, 0.001);
-                coat_sun = u_sun_color.rgb * u_sun_color.a * shadow_vis * coat_spec * NdotL;
-            }
-        }
-        out_color = d.diffuse + indirect_diff + d.specular + coat_sun + spec_ibl * (ao + coat_f * 0.5) + emissive_col;
     } else {
-        // 1: Standard GGX PBR (and safe default)
+        // 1: Standard GGX PBR
         out_color = d.diffuse + indirect_diff + d.specular + spec_ibl * ao + emissive_col;
     }
 

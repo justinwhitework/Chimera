@@ -89,32 +89,32 @@ local function register_default_targets(pool)
     pool:register("light_probes", { scale = "FIXED", width = lf_w, height = lf_h, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
     pool:register("voxel_rad", { scale = "FIXED", width = lum_w, height = lum_h, ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
-    -- Pass 3S / 3A / 3B: RT Buffers
+    -- Pass 3S / 3A / 3B: RT Buffers (H1 RGBA8 Reinhard-packed shadow/diffuse + HALF specular)
     pool:register("shadow_res", { scale = "QUARTER", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
-    pool:register("shadow", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
-    pool:register("shadow_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("shadow", { scale = "QUARTER", format = gfx.FORMAT_RGBA, filter = gfx.FILTER_LINEAR })
+    pool:register("shadow_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA, filter = gfx.FILTER_LINEAR })
 
-    pool:register("diffuse", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
-    pool:register("diffuse_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("diffuse", { scale = "QUARTER", format = gfx.FORMAT_RGBA, filter = gfx.FILTER_LINEAR })
+    pool:register("diffuse_denoised", { scale = "QUARTER", format = gfx.FORMAT_RGBA, filter = gfx.FILTER_LINEAR })
 
-    pool:register("ssr_res", { scale = "FULL", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
-    pool:register("specular", { scale = "FULL", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
-    pool:register("specular_denoised", { scale = "FULL", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("ssr_res", { scale = "HALF", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
+    pool:register("specular", { scale = "HALF", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("specular_denoised", { scale = "HALF", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
     -- Pass 3D: SVGF Moments & Variance (4-MRT)
     pool:register("svgf_moments", {
         scale = "QUARTER",
         ping_pong = true,
         attachments = {
-            [gfx.BUFFER_COLOR0_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
-            [gfx.BUFFER_COLOR1_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR0_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_NEAREST, mag_filter = gfx.FILTER_NEAREST, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR1_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_NEAREST, mag_filter = gfx.FILTER_NEAREST, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
             [gfx.BUFFER_COLOR2_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_LINEAR, mag_filter = gfx.FILTER_LINEAR, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
-            [gfx.BUFFER_COLOR3_BIT] = { format = gfx.FORMAT_RGBA16F, min_filter = gfx.FILTER_NEAREST, mag_filter = gfx.FILTER_NEAREST, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
+            [gfx.BUFFER_COLOR3_BIT] = { format = gfx.FORMAT_RGBA, min_filter = gfx.FILTER_NEAREST, mag_filter = gfx.FILTER_NEAREST, u_wrap = gfx.WRAP_CLAMP_TO_EDGE, v_wrap = gfx.WRAP_CLAMP_TO_EDGE },
         },
     })
 
-    -- Pass 3C / 4B / 5: Main HDR Lit Ping-Pong + PostFX Scratch + Bloom
-    pool:register("lit", { scale = "FULL", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    -- Pass 3C / 4B / 5: Main HDR Lit Ping-Pong (+ Depth for Pass 4B hardware LEQUAL) + PostFX Scratch + Bloom
+    pool:register("lit", { scale = "FULL", ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR, depth = true })
     pool:register("bloom_a", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
     pool:register("bloom_b", { scale = "QUARTER", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
 
@@ -199,7 +199,8 @@ function update(self, dt)
         debug_hook.begin_frame(self.ctx)
     end
 
-    self.ctx:begin_frame(dt, self.pool.width, self.pool.height)
+    self.ctx:begin_frame(dt, self.pool.width, self.pool.height, self.resized_this_frame)
+    self.resized_this_frame = false
     self.graph:execute(self.pool, self.ctx)
     self.ctx:end_frame()
 
@@ -212,6 +213,7 @@ function on_message(self, message_id, message)
     if message_id == MSG_WINDOW_RESIZED then
         if message.width and message.height and message.width > 0 and message.height > 0 then
             self.pool:resize(message.width, message.height)
+            self.resized_this_frame = true
         end
     elseif message_id == MSG_SET_VIEW_PROJECTION then
         self.ctx.manual_view = message.view

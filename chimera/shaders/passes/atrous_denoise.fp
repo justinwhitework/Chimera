@@ -11,27 +11,11 @@ uniform sampler2D tex_gbuffer_depth;
 uniform sampler2D tex_variance;
 uniform sampler2D tex_gbuffer_pbr;
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
 uniform atrous_params_ubo {
+    vec4 u_proj_params;
     vec4 u_atrous_params; // x = phi_color, y = depth_sigma, z = normal_power, w = step_size
-};
-
-uniform stage_params_ubo {
-    vec4 u_stage_params; // x = mode (0=SVGF, 1=Roughness, 2=Shadow), y = var_ch, z = var_phi, w = 0.0
-};
-
-uniform rt_texel_ubo {
-    vec4 u_rt_texel; // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
+    vec4 u_stage_params;  // x = mode (0=SVGF, 1=Roughness, 2=Shadow), y = var_ch, z = var_phi, w = 0.0
+    vec4 u_rt_texel;      // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
 };
 
 float select_variance(vec4 v, int ch) {

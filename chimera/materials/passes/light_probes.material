@@ -3,86 +3,34 @@ vertex_program: "/chimera/shaders/passes/fullscreen.vp"
 fragment_program: "/chimera/shaders/passes/light_probes.fp"
 vertex_space: VERTEX_SPACE_LOCAL
 fragment_constants {
-  name: "u_camera_pos"
-  type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_screen_params"
-  type: CONSTANT_TYPE_USER
-  value { x: 0.001 y: 0.001 z: 0.1 w: 1000.0 }
-}
-fragment_constants {
-  name: "u_proj_params"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 1.0 z: -1.0 w: -0.2 }
-}
-fragment_constants {
-  name: "u_frame_params"
-  type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.016 w: 0.0 }
-}
-fragment_constants {
-  name: "u_mtx_view"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_mtx_inv_view"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_mtx_view_proj"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_mtx_prev_view_proj"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
   name: "u_ambient_color"
   type: CONSTANT_TYPE_USER
-  value { x: 0.15 y: 0.18 z: 0.25 w: 1.0 }
+  value { x: 0.22 y: 0.24 z: 0.30 w: 0.22 }
 }
 fragment_constants {
   name: "u_sky_zenith"
   type: CONSTANT_TYPE_USER
-  value { x: 0.25 y: 0.48 z: 0.85 w: 1.0 }
+  value { x: 0.14 y: 0.26 z: 0.48 w: 1.05 }
 }
 fragment_constants {
   name: "u_sky_horizon"
   type: CONSTANT_TYPE_USER
-  value { x: 0.65 y: 0.78 z: 0.92 w: 0.0 }
+  value { x: 0.78 y: 0.56 z: 0.40 w: 0.0 }
 }
 fragment_constants {
   name: "u_sky_ground"
   type: CONSTANT_TYPE_USER
-  value { x: 0.18 y: 0.15 z: 0.12 w: 0.0 }
+  value { x: 0.08 y: 0.09 z: 0.11 w: 0.0 }
 }
 fragment_constants {
   name: "u_sun_dir"
   type: CONSTANT_TYPE_USER
-  value { x: -0.4 y: -0.8 z: -0.4 w: 0.04 }
+  value { x: -0.55 y: -0.62 z: -0.56 w: 0.035 }
 }
 fragment_constants {
   name: "u_sun_color"
   type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.95 z: 0.88 w: 2.0 }
+  value { x: 1.0 y: 0.84 z: 0.64 w: 3.2 }
 }
 fragment_constants {
   name: "u_point_pos"
@@ -173,94 +121,44 @@ fragment_constants {
   value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
 }
 fragment_constants {
-  name: "u_sdf_meta"
+  name: "u_area_pos"
   type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 0.0 z: 64.0 w: -1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
 }
 fragment_constants {
-  name: "u_sdf_bounds_min"
+  name: "u_area_ext"
   type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
 }
 fragment_constants {
-  name: "u_sdf_bounds_max"
+  name: "u_area_color"
   type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
 }
 fragment_constants {
-  name: "u_sdf_atlas_layout"
+  name: "u_h1_cascades"
   type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
-}
-fragment_constants {
-  name: "u_sdf_atlas_scale"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_lum_bounds_min"
-  type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_lum_bounds_max"
-  type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
-}
-fragment_constants {
-  name: "u_lum_atlas_layout"
-  type: CONSTANT_TYPE_USER
-  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: -24.0 y: -2.0 z: -24.0 w: 0.25 }
+  value { x: -48.0 y: -8.0 z: -48.0 w: 1.0 }
+  value { x: -96.0 y: -12.0 z: -96.0 w: 3.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 8.0 }
 }
 fragment_constants {
   name: "u_probe_params"
   type: CONSTANT_TYPE_USER
-  value { x: 0.0 y: 16.0 z: 0.35 w: 12.0 }
-}
-samplers {
-  name: "tex_sdf_baked"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
+  value { x: 12.0 y: 0.0 z: 0.0 w: 0.0 }
 }
 samplers {
   name: "tex_sdf_dyn"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_voxel_rad"
   wrap_u: WRAP_MODE_CLAMP_TO_EDGE
   wrap_v: WRAP_MODE_CLAMP_TO_EDGE
   filter_min: FILTER_MODE_MIN_LINEAR

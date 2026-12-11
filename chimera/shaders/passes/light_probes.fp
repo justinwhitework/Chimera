@@ -1,90 +1,86 @@
 #version 140
 
+#define CHIMERA_SKIP_SDF_UBO
 #include "/chimera/shaders/include/common.glsl"
-
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
-#include "/chimera/shaders/include/lighting_common.glsl"
 #include "/chimera/shaders/include/sdf_volume.glsl"
-
-uniform sampler2D tex_sdf_baked;
-uniform sampler2D tex_sdf_dyn;
-uniform sampler2D tex_voxel_rad;
-
-uniform chimera_probe_ubo {
-    vec4 u_probe_params; // x = slice_offset, y = slice_count, z = bounce_weight, w = shadow_steps
-};
+#include "/chimera/shaders/include/lighting_common.glsl"
 
 in vec2 var_texcoord0;
+out vec4 out_fragColor; // rgb = direct lightfield irradiance, a = fuzzy SDF distance (m)
 
-out vec4 out_color;
+uniform sampler2D tex_sdf_dyn;
+
+uniform chimera_area_lights_ubo {
+    vec4 u_area_pos[4];
+    vec4 u_area_ext[4];
+    vec4 u_area_color[4];
+};
+
+uniform u_probe_ubo {
+    vec4 u_h1_cascades[4];
+    vec4 u_probe_params; // x = shadow_steps, yzw = unused
+};
 
 void main() {
-    float cols = max(u_lum_atlas_layout.x, 1.0);
-    float rows = max(u_lum_atlas_layout.y, 1.0);
-    float res_x = max(u_lum_atlas_layout.z, 1.0);
-    float res_z = max(u_lum_atlas_layout.w, 1.0);
-    float res_y = max(u_lum_bounds_max.w, 1.0);
-
-    vec2 atlas_dim = vec2(res_x * cols, res_z * rows);
-    vec2 px = var_texcoord0 * atlas_dim;
-    float col = clamp(floor(px.x / res_x), 0.0, cols - 1.0);
-    float row = clamp(floor(px.y / res_z), 0.0, rows - 1.0);
-    float vy = row * cols + col;
-
-    if (vy >= res_y) {
-        out_color = vec4(0.0, 0.0, 0.0, 1.0);
+    int lod;
+    ivec3 v = h1_uv_to_cascade_ivec3(var_texcoord0, lod);
+    if (lod < 0) {
+        out_fragColor = vec4(0.0);
         return;
     }
 
-    float slice_offset = floor(u_probe_params.x + 0.5);
-    float slice_count = floor(u_probe_params.y + 0.5);
-    if (slice_count > 0.0 && slice_count < res_y) {
-        float rel = mod(vy - slice_offset + res_y * 4.0, res_y);
-        if (rel >= slice_count) {
-            discard;
-        }
-    }
+    vec4 org = h1_pick_origin(lod, u_h1_cascades[0], u_h1_cascades[1], u_h1_cascades[2], u_h1_cascades[3]);
+    vec3 world_pos = h1_voxel_to_world(v, org);
 
-    vec3 world_pos = lightfield_atlas_uv_to_world(var_texcoord0);
-    float vs = max(u_lum_bounds_min.w, 0.1);
+    vec3 sky_amb = mix(u_sky_horizon.rgb, u_sky_zenith.rgb, 0.45) * u_ambient_color.a + u_ambient_color.rgb * u_ambient_color.a * 0.25;
+    vec3 irradiance = sky_amb;
 
-    float sun_vis = 1.0;
+    // Directional Sun with SDF cone shadow
     float sun_len = length(u_sun_dir.xyz);
     if (sun_len > 0.0001 && u_sun_color.a > 0.0) {
         vec3 L_sun = -u_sun_dir.xyz / sun_len;
-        int shadow_steps = int(clamp(u_probe_params.w + 0.5, 1.0, 32.0));
-        float cone_tan = max(tan(max(u_sun_dir.w, 0.02)), 0.04);
-        sun_vis = trace_sdf_cone_shadow(
-            tex_sdf_baked, tex_sdf_dyn,
-            world_pos, L_sun,
-            vs * 0.5, u_sdf_meta.z,
-            shadow_steps, cone_tan
+        float sun_vis = h1_trace_sdf_shadow(
+            tex_sdf_dyn, world_pos, L_sun,
+            max(0.75 * org.w, 0.25), 36.0, 0.09, u_h1_cascades
         );
+        irradiance += u_sun_color.rgb * u_sun_color.a * sun_vis * 0.42;
     }
 
-    vec3 irr = eval_probe_irradiance(world_pos, sun_vis);
-
-    if (u_probe_params.z > 0.001 && u_sdf_meta.y > 0.5) {
-        float step_w = max(vs, 0.25) * 1.5;
-        vec3 bounce = sample_lum_grid(tex_voxel_rad, world_pos).rgb * 0.25;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos + vec3(step_w, 0.0, 0.0)).rgb * 0.125;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos - vec3(step_w, 0.0, 0.0)).rgb * 0.125;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos + vec3(0.0, step_w, 0.0)).rgb * 0.125;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos - vec3(0.0, step_w, 0.0)).rgb * 0.125;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos + vec3(0.0, 0.0, step_w)).rgb * 0.125;
-        bounce += sample_lum_grid(tex_voxel_rad, world_pos - vec3(0.0, 0.0, step_w)).rgb * 0.125;
-        irr += bounce * u_probe_params.z;
+    // Point Lights
+    for (int i = 0; i < CHIMERA_MAX_POINT_LIGHTS; ++i) {
+        float radius = u_point_pos[i].w;
+        if (radius <= 0.0) continue;
+        float dist = length(u_point_pos[i].xyz - world_pos);
+        if (dist < radius) {
+            float att = point_light_attenuation(dist, radius);
+            irradiance += u_point_color[i].rgb * u_point_color[i].a * att * 0.65;
+        }
     }
 
-    out_color = vec4(irr, clamp(sun_vis, 0.0, 1.0));
+    // Spot Lights
+    for (int i = 0; i < CHIMERA_MAX_SPOT_LIGHTS; ++i) {
+        float radius = u_spot_pos[i].w;
+        if (radius <= 0.0) continue;
+        vec3 to_l = u_spot_pos[i].xyz - world_pos;
+        float dist = length(to_l);
+        if (dist < radius && dist > 1e-4) {
+            float att = point_light_attenuation(dist, radius);
+            float cos_theta = dot(-to_l / dist, normalize(u_spot_dir[i].xyz));
+            float cos_outer = u_spot_dir[i].w;
+            float cos_inner = max(u_spot_params[i].x, cos_outer + 0.001);
+            float spot = smoothstep(cos_outer, cos_inner, cos_theta);
+            irradiance += u_spot_color[i].rgb * u_spot_color[i].a * att * spot * 0.65;
+        }
+    }
+
+    // Area Box Lights
+    for (int i = 0; i < 4; ++i) {
+        if (u_area_pos[i].w <= 0.5) continue;
+        vec3 to_l;
+        float att = eval_area_box_attenuation(world_pos, u_area_pos[i].xyz, u_area_ext[i].xyz, u_area_ext[i].w, to_l);
+        irradiance += u_area_color[i].rgb * u_area_color[i].a * att * 0.55;
+    }
+
+    float fuzzy_sdf = h1_sample_geo_sdf(tex_sdf_dyn, world_pos, u_h1_cascades).a;
+    out_fragColor = vec4(irradiance, fuzzy_sdf + min(u_probe_params.x, 0.0));
 }

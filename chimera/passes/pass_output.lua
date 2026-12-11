@@ -17,8 +17,6 @@ local function bind_debug_targets(mode, pool, ctx)
     local gbuffer_rt = pool:get_rt("gbuffer")
     local debug_a = gbuffer_rt
     local bit_a = gfx.BUFFER_COLOR0_BIT
-    local debug_b = gbuffer_rt
-    local bit_b = gfx.BUFFER_DEPTH_BIT
 
     if mode == 1 or mode == 5 then
         debug_a, bit_a = gbuffer_rt, gfx.BUFFER_COLOR0_BIT
@@ -42,7 +40,7 @@ local function bind_debug_targets(mode, pool, ctx)
         debug_a, bit_a = pool:get_rt(ctx.debug_chain_rt), gfx.BUFFER_COLOR0_BIT
     end
 
-    return debug_a, bit_a, debug_b, bit_b
+    return debug_a, bit_a
 end
 
 function M.execute(self, pool, ctx)
@@ -74,8 +72,10 @@ function M.execute(self, pool, ctx)
         render.disable_material()
         render.disable_texture(0)
     else
-        local debug_a, bit_a, debug_b, bit_b = bind_debug_targets(mode, pool, ctx)
-        ctx:apply_camera_to_constants(ctx.pass_constants)
+        local debug_a, bit_a = bind_debug_targets(mode, pool, ctx)
+        ctx.pass_constants.u_camera_pos = ctx.v4_camera_pos
+        ctx.pass_constants.u_proj_params = ctx.v4_proj_params
+        ctx.pass_constants.u_mtx_inv_view = ctx.inv_view
         environment.apply_sdf_to_constants(ctx.pass_constants, ctx.v4_camera_pos)
 
         ctx.v4_debug_params.x = mode
@@ -86,16 +86,15 @@ function M.execute(self, pool, ctx)
 
         render.enable_texture(0, lit_rt, gfx.BUFFER_COLOR0_BIT)
         render.enable_texture(1, debug_a, bit_a)
-        render.enable_texture(2, debug_b, bit_b)
-        render.enable_texture(3, pool:get_rt("sdf_baked"), gfx.BUFFER_COLOR0_BIT)
-        render.enable_texture(4, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
-        render.enable_texture(5, pool:get_rt("light_probes"), gfx.BUFFER_COLOR0_BIT)
-        render.enable_texture(6, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
+        render.enable_texture(2, pool:get_rt("sdf_baked"), gfx.BUFFER_COLOR0_BIT)
+        render.enable_texture(3, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
+        render.enable_texture(4, pool:get_rt("light_probes"), gfx.BUFFER_COLOR0_BIT)
+        render.enable_texture(5, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
 
         render.enable_material(self.material or "debug_visualize")
         ctx:draw_fullscreen(ctx.pass_constants)
         render.disable_material()
-        for u = 0, 6 do
+        for u = 0, 5 do
             render.disable_texture(u)
         end
     end

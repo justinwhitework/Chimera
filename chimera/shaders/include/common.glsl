@@ -105,4 +105,43 @@ vec3 fresnel_schlick_roughness(float cos_theta, vec3 F0, float roughness) {
     return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
 }
 
+// H1 raytracing & projection helpers
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+bool uv_in_bounds(vec2 uv) {
+    return uv.x >= 0.001 && uv.x <= 0.999 && uv.y >= 0.001 && uv.y <= 0.999;
+}
+
+vec3 project_world_to_uv(vec3 world_pos, mat4 view_proj, out float out_clip_w) {
+    vec4 clip = view_proj * vec4(world_pos, 1.0);
+    out_clip_w = clip.w;
+    vec3 ndc = clip.xyz / max(abs(clip.w), 1e-6);
+    return vec3(ndc.xy * 0.5 + 0.5, ndc.z * 0.5 + 0.5);
+}
+
+vec3 reconstruct_view_ray(vec2 uv, mat4 inv_view_proj, vec3 cam_pos) {
+    vec4 ndc = vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+    vec4 wp = inv_view_proj * ndc;
+    vec3 world_far = wp.xyz / max(abs(wp.w), 1e-6);
+    return normalize(world_far - cam_pos);
+}
+
+mat3 build_onb(vec3 n) {
+    vec3 up = abs(n.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 t = normalize(cross(up, n));
+    vec3 b = cross(n, t);
+    return mat3(t, b, n);
+}
+
+vec3 sample_cosine_hemisphere(vec2 u, vec3 n) {
+    float r = sqrt(clamp(u.x, 0.0, 1.0));
+    float phi = 6.28318530718 * u.y;
+    vec3 local_d = vec3(r * cos(phi), r * sin(phi), sqrt(max(0.0, 1.0 - u.x)));
+    return normalize(build_onb(n) * local_d);
+}
+
 #endif // CHIMERA_COMMON_GLSL

@@ -9,7 +9,7 @@ local denoise_profiles = require("chimera.core.denoise_profiles")
 local ok_dbg, debug_hook = pcall(require, "chimera.debug.debug_hook")
 
 local M = {
-    VERSION = "2.0.2",
+    VERSION = "2.1.0",
 }
 
 local runtime = {
@@ -35,7 +35,7 @@ local function apply_profile_to_runtime(name, manifest)
     if runtime.pool then
         local sh_scale = (manifest.shadows and manifest.shadows.scale) or "QUARTER"
         local gi_scale = (manifest.diffuse_gi and manifest.diffuse_gi.scale) or "QUARTER"
-        local refl_scale = (manifest.reflections and manifest.reflections.scale) or "FULL"
+        local refl_scale = (manifest.reflections and manifest.reflections.scale) or "HALF"
         runtime.pool:set_scale("shadow_res", sh_scale)
         runtime.pool:set_scale("shadow", sh_scale)
         runtime.pool:set_scale("shadow_denoised", sh_scale)
@@ -47,6 +47,7 @@ local function apply_profile_to_runtime(name, manifest)
         runtime.pool:set_scale("specular_denoised", refl_scale)
     end
     if runtime.graph then
+        runtime.graph:set_pass_enabled("hiz", manifest.hiz_enabled == true)
         runtime.graph:set_pass_enabled("sdf_dynamic", manifest.dynamic_sdf == true)
         runtime.graph:set_pass_enabled("radiance_inject", manifest.luminance_inject == true)
         runtime.graph:set_pass_enabled("light_probes", (not manifest.lightfield) or manifest.lightfield.enabled ~= false)
@@ -235,9 +236,13 @@ M.remove_point_light = lights.remove_point
 M.add_spot_light = lights.add_spot
 M.update_spot_light = lights.update_spot
 M.remove_spot_light = lights.remove_spot
+M.add_area_box_light = lights.add_area_box
+M.update_area_box_light = lights.update_area_box
+M.remove_area_box_light = lights.remove_area_box
 M.clear_lights = lights.clear
 M.reset_lights = lights.reset
 
+M.configure_baked_sdf = environment.configure_baked_sdf
 M.set_sky = environment.set_sky
 M.set_ambient = environment.set_ambient
 M.set_exposure = environment.set_exposure
@@ -295,8 +300,14 @@ function M.stop_debug_server()
     end
 end
 
+function M.notify_camera_cut()
+    if runtime.ctx then
+        runtime.ctx.cut_flag = true
+    end
+end
+
 function M.get_stats()
-    local pc, sc = lights.get_counts()
+    local pc, sc, ac = lights.get_counts()
     local sdf_cfg = environment.get_sdf_config()
     local sched = M.get_schedule()
     return {
@@ -308,6 +319,7 @@ function M.get_stats()
         active_passes = runtime.graph and runtime.graph.stats.active_passes or 0,
         point_lights = pc,
         spot_lights = sc,
+        area_lights = ac,
         sdf_cascades = sdf_cfg.cascades,
         luminance_enabled = sdf_cfg.luminance_enabled,
     }

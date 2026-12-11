@@ -66,7 +66,7 @@ void main() {
         N = apply_cotangent_normal_map(N, n_map, u_gbuffer_flags.y, dp1, dp2, duv1, duv2);
     }
 
-    if (u_gbuffer_flags.z > 0.01) {
+    if (u_gbuffer_flags.z > 0.01 && var_view_z < 28.0) {
         vec4 proc_params = u_proc_normal_params;
         proc_params.x = (proc_params.x > 0.001) ? (proc_params.x * u_gbuffer_flags.z) : u_gbuffer_flags.z;
         N = perturb_normal_procedural_deriv(tex_albedo, N, var_texcoord0, proc_params, dp1, dp2, duv1, duv2);
@@ -79,13 +79,15 @@ void main() {
         motion = curr_uv - prev_uv;
     }
 
-    vec3 albedo = albedo_sample.rgb * u_albedo_tint.rgb;
+    // Convert sRGB albedo texture to linear space for physically consistent lighting
+    vec3 albedo = pow(max(albedo_sample.rgb, vec3(0.0)), vec3(2.2)) * u_albedo_tint.rgb;
     float shading_id = pack_shading_id(u_albedo_tint.a);
 
+    float lum_var = luma(albedo_sample.rgb);
     float ao = clamp(orm_sample.r * u_pbr_params.x, 0.0, 1.0);
-    float roughness = clamp(orm_sample.g * u_pbr_params.y, 0.04, 1.0);
+    float roughness = clamp(orm_sample.g * u_pbr_params.y + (0.5 - lum_var) * 0.14, 0.05, 0.98);
     float metallic = clamp(orm_sample.b * u_pbr_params.z, 0.0, 1.0);
-    float emissive = clamp(orm_sample.a * u_pbr_params.w, 0.0, 1.0);
+    float emissive = clamp((orm_sample.a * u_pbr_params.w) / 16.0, 0.0, 1.0);
 
     out_color0 = vec4(albedo, shading_id);
     out_color1 = vec4(oct_encode(N), motion);

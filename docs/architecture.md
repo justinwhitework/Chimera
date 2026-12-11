@@ -49,9 +49,9 @@ flowchart TD
 
 | Attachment | Format | Filter | Channel Packing |
 | :--- | :--- | :--- | :--- |
-| `COLOR0` | `RGBA8` | `LINEAR` | `RGB` = Base Albedo, `A` = `shading_model_id / 15.0` (`0`=Stylized PBR+Halftone, `1`=Standard PBR, `2`=Subsurface/Foliage, `3`=Clearcoat/Metal, `4`=Unlit Emissive) |
+| `COLOR0` | `RGBA8` | `LINEAR` | `RGB` = Linear Base Albedo (`pow(rgb, 2.2)`), `A` = `shading_model_id / 15.0` (`0`=Stylized Halftone PBR, `1`=Standard PBR, `2`=Subsurface/Foliage, `3`/`4`=Unlit Emissive) |
 | `COLOR1` | `RGBA16F` | `NEAREST` | `RG` = Octahedral World Normal `[-1, 1]`, `BA` = Screen-Space Motion Vector (`curr_uv - prev_uv`) |
-| `COLOR2` | `RGBA8` | `NEAREST` | `R` = AO `[0, 1]`, `G` = Roughness `[0.04, 1.0]`, `B` = Metallic `[0, 1]`, `A` = Emissive / Custom Param `[0, 1]` |
+| `COLOR2` | `RGBA8` | `NEAREST` | `R` = AO `[0, 1]`, `G` = Roughness `[0.05, 0.98]`, `B` = Metallic `[0, 1]`, `A` = `emissive / 16.0` |
 | `COLOR3` | `RGBA16F` | `NEAREST` | `RGB` = World Position, `A` = Positive Linear View Depth (`-view_pos.z`) |
 | `DEPTH` | `DEPTH` (`TEXTURE_BIT`) | `NEAREST` | Hardware Z `[0, 1]` |
 
@@ -65,38 +65,40 @@ Targets support automatic viewport-relative scaling (`FULL`, `HALF`, `QUARTER`, 
 | :--- | :--- | :--- | :--- | :--- |
 | `gbuffer` | No | `FULL` | 4×MRT + Depth | Geometry attributes, octahedral normals, motion vectors |
 | `hiz_1..4` | No | `HALF` .. `DIV16` | `RGBA16F` (`NEAREST`) | Hierarchical min (`R`) / max (`G`) depth pyramid |
-| `sdf_baked` | No | `FIXED` | `RGBA16F` (`LINEAR`) | Uploaded/baked multi-cascade 3D SDF 2D slice atlas |
-| `sdf_dynamic` | Yes | `FIXED` | `RGBA16F` (`LINEAR`) | Dynamic JFA + EMA 3D SDF (`R`=dist, `G`=occ, `B`=carve) |
-| `light_probes` | No | `FIXED` | `RGBA16F` (`LINEAR`) | 3D Lightfield irradiance grid (standard fallback) |
-| `voxel_rad` | Yes | `FIXED` | `RGBA16F` (`LINEAR`) | Dynamic 3D luminance volume (`RGB`=radiance, `A`=occ) |
+| `sdf_baked` | No | `FIXED` (`2048×1024`) | `RGBA8` (`LINEAR`) | Static offline-baked 256×32×256 SDF (inverted alpha `255 - d_byte`) |
+| `sdf_dynamic` | Yes | `FIXED` (`1024×1024`) | `RGBA16F` (`LINEAR`) | H1 asymmetric 4-cascade clipmap (`0.25m, 1m, 3m, 8m`) merging baked + G-Buffer depth |
+| `light_probes` | No | `FIXED` (`1024×1024`) | `RGBA16F` (`LINEAR`) | 4-cascade direct Lightfield (`RGB` irradiance + `A` fuzzy SDF m), Slice 3 / 15 Hz |
+| `voxel_rad` | Yes | `FIXED` (`1024×1024`) | `RGBA16F` (`LINEAR`) | Dynamic 4-cascade Radiosity volume (`RGB`=bounce+emissive, `A`=fuzzy SDF), Slice 3 |
 | `shadow_res` | Yes | Profile (`DIV8`/`QUARTER`/`HALF`) | `RGBA16F` (`NEAREST`) | ReSTIR shadow temporal reservoirs |
-| `shadow` | No | Profile | `RGBA16F` (`LINEAR`) | Spatially resolved shadow visibility |
-| `shadow_denoised` | No | Profile | `RGBA16F` (`LINEAR`) | SVGF-denoised shadow visibility |
-| `diffuse` | No | Profile | `RGBA16F` (`LINEAR`) | Raw `SSGI (RGB) + SSAO (A)` |
-| `diffuse_denoised` | No | Profile | `RGBA16F` (`LINEAR`) | SVGF-denoised `SSGI + SSAO` |
-| `ssr_res` | Yes | `FULL` (disabled in `fast`) | `RGBA16F` (`NEAREST`) | ReSTIR reflection temporal reservoirs |
-| `specular` | No | `FULL` | `RGBA16F` (`LINEAR`) | Raw SSRT / Lightfield reflections |
-| `specular_denoised` | No | `FULL` | `RGBA16F` (`LINEAR`) | SVGF-denoised reflections |
-| `svgf_moments` | Yes | Profile (`DIV8`/`QUARTER`/`HALF`) | 4×`RGBA16F` | `M1+hist`, `M2+depth`, `SharedVariance(sh,df,sp,hist)`, `PrevOctNormal` |
-| `lit` | Yes | `FULL` | `RGBA16F` (`LINEAR`) | Main HDR scene (`read()` = active HDR, `write()` = scratch / frozen background) |
+| `shadow` | No | Profile | `RGBA8` (`LINEAR`) | Raw SSRT + SDF shadow visibility |
+| `shadow_denoised` | No | Profile | `RGBA8` (`LINEAR`) | SVGF + À-Trous denoised shadow visibility |
+| `diffuse` | No | Profile | `RGBA8` (`LINEAR`) | Reinhard tone-packed `SSGI (RGB) + SSAO (A)` |
+| `diffuse_denoised` | No | Profile | `RGBA8` (`LINEAR`) | SVGF + À-Trous denoised `SSGI + SSAO` |
+| `ssr_res` | Yes | Profile (`HALF` in `balanced`+) | `RGBA16F` (`NEAREST`) | ReSTIR reflection temporal reservoirs |
+| `specular` | No | Profile (`HALF` / `FULL`) | `RGBA16F` (`LINEAR`) | Auxiliary / legacy reflection buffer |
+| `specular_denoised` | No | Profile (`HALF` / `FULL`) | `RGBA16F` (`LINEAR`) | Selective mirror SSRT + glossy SDFRT reflections |
+| `svgf_moments` | Yes | Profile (`DIV8`/`QUARTER`/`HALF`) | 3×`RGBA16F` + `RGBA8` | `M1+hist`, `M2+depth`, `SharedVariance(sh,df,sp,hist)`, `PrevOctNormal` |
+| `lit` | Yes | `FULL` + Depth | `RGBA16F` (`LINEAR`) | Main HDR scene + transferred G-Buffer hardware depth (`read()`/`write()`) |
 | `bloom_a`, `bloom_b` | No | `QUARTER` | `RGBA16F` (`LINEAR`) | Bloom extraction & separable Gaussian blur |
 | `scratch_half`, `scratch_full` | No | `HALF` / `FULL` | `RGBA16F` (`LINEAR`) | Reusable scratch targets for SVGF and Filter Chains |
 
 ### `lit` Ping-Pong & Background Handoff Contract
-- `Pass 3C` (`pass_composite`) renders opaque lighting into `lit:write()` and calls `lit:swap()`, making the opaque HDR scene available on `lit:read()`.
-- `Pass 4B` (`pass_transparent`) blits `lit:read()` into `lit:write()` first so refractive/diffusive Composite Materials (glass, luminance fog) can safely sample `lit:write()` as a read-only background texture while blending forward onto `lit:read()`.
-- `Pass 5` (`pass_output`) runs the `"postfx"` Filter Chain over `lit`. Each effect reads `lit:read()`, writes `lit:write()`, and calls `lit:swap()`. Finally, `pass_output` blits `lit:read()` (or the active debug mode) to `render.RENDER_TARGET_DEFAULT`.
+- `Pass 3C` (`pass_composite`) renders opaque lighting AND copies G-Buffer hardware depth via `gl_FragDepth` (`COMPARE_FUNC_ALWAYS`, depth mask enabled) into `lit:write()` and calls `lit:swap()`, making both the opaque HDR scene and hardware depth available on `lit:read()`.
+- `Pass 4B` (`pass_transparent`) blits `lit:read()` into `lit:write()` first, then renders `"transparent_forward"` with `COMPARE_FUNC_LEQUAL` hardware depth testing against `lit:read()` and `"transparent_volume"` depth-test disabled.
+- `Pass 5` (`pass_output`) runs the `"postfx"` Filter Chain over `lit` (supporting `fx_aa`, `fx_bloom`, and `fx_tonemap`). Each effect reads `lit:read()`, writes `lit:write()`, and calls `lit:swap()`. Finally, `pass_output` blits `lit:read()` (or the active debug mode) to `render.RENDER_TARGET_DEFAULT`.
 
 ---
 
-## 5. Built-In Scalability Profiles (`core/profiles.lua`)
+## 5. Built-In Scalability Profiles (`core/profiles.lua`, H1-Aligned)
 
 | Feature / Stage | `"fast"` | `"balanced"` *(Default)* | `"quality"` | `"ultra"` |
 | :--- | :--- | :--- | :--- | :--- |
-| **Dynamic SDF (`Pass 2B`)** | Off (Baked SDF only) | Off (Baked SDF only) | On (JFA + EMA) | On (JFA + EMA) |
-| **Luminance Volume (`Pass 4C`)** | Off (Lightfield fallback) | Off (Lightfield fallback) | On + Lightfield blend | On + Lightfield blend |
-| **3D Lightfield (`Pass 2C`)** | Active (5 Hz slice) | Active (10 Hz slice) | Active (15 Hz slice) | Active (30 Hz full) |
-| **Shadows (`Pass 3S`)** | `DIV8`, 1 ray (6 Hi-Z + 8 SDF) | `QUARTER`, 1 ray (12 Hi-Z + 12 SDF) | `HALF`, 2 rays (16 Hi-Z + 16 SDF) | `HALF`, 4 rays (16 Hi-Z + 16 SDF) |
-| **Diffuse GI (`Pass 3A`)** | `DIV8`, 1 cosine ray + Lightfield | `QUARTER`, 2 cosine rays + Lightfield | `QUARTER`, 4 cosine rays + Luminance/Lightfield | `HALF`, 8 cosine rays + Luminance/Lightfield |
+| **Dynamic SDF (`Pass 2B`)** | Off (Baked SDF only) | On (4-Cascade Depth Merge) | On (4-Cascade Depth Merge) | On (4-Cascade Depth Merge) |
+| **Luminance Volume (`Pass 4C`)** | Off (Lightfield fallback) | On (Slice 3 / 15 Hz) | On (Slice 3 / 15 Hz) | On (Slice 3 / 15 Hz) |
+| **3D Lightfield (`Pass 2C`)** | Active (5 Hz) | Active (15 Hz, Slice 3) | Active (15 Hz, Slice 3) | Active (30 Hz) |
+| **Hi-Z Depth Pyramid (`Pass 2A`)** | Off | Off (direct depth + SDF) | Off | Off |
+| **Shadows (`Pass 3S`)** | `DIV8`, 1 ray | `QUARTER`, 6-step SSRT + SDF | `QUARTER`, 8-step SSRT + SDF | `HALF`, 12-step SSRT + SDF |
+| **Diffuse GI (`Pass 3A`)** | `DIV8`, 2 rays | `QUARTER`, 4 cosine cones | `QUARTER`, 4 cosine cones | `HALF`, 4 cosine cones |
+| **Reflections (`Pass 3B`)** | Off | `HALF`, 20-step SSRT / SDFRT | `HALF`, 24-step SSRT / SDFRT | `FULL`, 32-step SSRT / SDFRT |
 | **Reflections (`Pass 3B`)** | Skipped (Lightfield fallback) | `FULL`, Mirror `<0.15` (32), Checker Glossy `0.15..0.65` (24) | `FULL`, Mirror `<0.15` (48), Full Glossy `0.15..0.70` (32) | `FULL`, Mirror `<0.15` (64), Full Glossy `0.15..0.80` (48) |
 | **RT Denoiser (`Pass 3D`)** | Aggressive: SVGF + 4× À-Trous `{1,2,4,8}` | Balanced: SVGF + 3× `{1,2,4}` (sh/df), 2× `{1,2}` (sp) | Crisp: SVGF + 3× `{1,2,4}`, `norm_pow × 1.5` | Detail-Preserving: SVGF + 2× `{1,2}` |

@@ -8,21 +8,15 @@ out vec4 out_color;
 
 uniform sampler2D tex_lit;
 uniform sampler2D tex_debug_a;
-uniform sampler2D tex_debug_b;
 uniform sampler2D tex_sdf_baked;
 uniform sampler2D tex_sdf_dyn;
 uniform sampler2D tex_light_probes;
 uniform sampler2D tex_voxel_rad;
 
-uniform chimera_camera_ubo {
+uniform debug_camera_ubo {
     vec4 u_camera_pos;
-    vec4 u_screen_params;
     vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
     mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
 };
 
 uniform debug_params_ubo {
@@ -81,8 +75,8 @@ void main() {
     float exposure = max(u_debug_params.z, 0.001);
     float inv_gamma = 1.0 / max(u_debug_params.w, 0.1);
 
-    // Keep unused samplers referenced so unit indices 0..6 never strip out
-    float guard = (textureLod(tex_lit, uv, 0.0).a + textureLod(tex_debug_b, uv, 0.0).a) * 0.0;
+    // Keep tex_lit referenced cleanly across modes
+    float guard = textureLod(tex_lit, uv, 0.0).a * 0.0;
 
     if (mode <= 0) {
         // Mode 0: Final passthrough

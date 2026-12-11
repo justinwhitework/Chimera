@@ -57,13 +57,16 @@ function M.execute(self, pool, ctx)
     render.enable_texture(9, pool:get_rt("sdf_baked"), gfx.BUFFER_COLOR0_BIT)
     render.enable_texture(10, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
 
-    -- 2A. Surface Composite Materials (Billboards, Foliage, Glass)
+    -- 2A. Surface Composite Materials (Billboards, Foliage, Glass) — hardware depth-tested against opaque G-Buffer depth
+    render.enable_state(gfx.STATE_DEPTH_TEST)
+    render.set_depth_func(gfx.COMPARE_FUNC_LEQUAL)
     render.enable_state(gfx.STATE_CULL_FACE)
     render.set_cull_face(gfx.FACE_BACK)
     render.set_blend_func(gfx.BLEND_SRC_ALPHA, gfx.BLEND_ONE_MINUS_SRC_ALPHA)
     render.draw(ctx.predicates.transparent_forward, { constants = ctx.pass_constants })
 
-    -- 2B. Volumetric Proxy Composite Materials (Simple Fog, Luminance Fog)
+    -- 2B. Volumetric Proxy Composite Materials (Simple Fog, Luminance Fog) — renders cleanly inside volume
+    render.disable_state(gfx.STATE_DEPTH_TEST)
     render.set_cull_face(gfx.FACE_FRONT)
     render.set_blend_func(gfx.BLEND_ONE, gfx.BLEND_ONE_MINUS_SRC_ALPHA)
     render.draw(ctx.predicates.transparent_volume, { constants = ctx.pass_constants })

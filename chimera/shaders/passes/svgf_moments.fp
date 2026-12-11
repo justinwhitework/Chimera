@@ -19,23 +19,10 @@ uniform sampler2D tex_prev_m1;
 uniform sampler2D tex_prev_m2;
 uniform sampler2D tex_prev_normal;
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
 uniform svgf_params_ubo {
-    vec4 u_svgf_params; // x = alpha_min, y = depth_thresh, z = norm_thresh, w = relax_boost
-};
-
-uniform rt_texel_ubo {
-    vec4 u_rt_texel; // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
+    vec4 u_frame_params; // w = history_valid (0 or 1)
+    vec4 u_svgf_params;  // x = alpha_min, y = depth_thresh, z = norm_thresh, w = relax_boost
+    vec4 u_rt_texel;     // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
 };
 
 vec3 sample_signal_moments(vec2 uv) {
@@ -74,7 +61,7 @@ void main() {
     float accum_hist = 0.0;
     float w_sum = 0.0;
 
-    if (prev_uv.x >= 0.0 && prev_uv.x <= 1.0 && prev_uv.y >= 0.0 && prev_uv.y <= 1.0) {
+    if (u_frame_params.w > 0.5 && prev_uv.x >= 0.0 && prev_uv.x <= 1.0 && prev_uv.y >= 0.0 && prev_uv.y <= 1.0) {
         vec2 rt_size = 1.0 / texel;
         vec2 prev_px = prev_uv * rt_size - 0.5;
         vec2 base_px = floor(prev_px);
@@ -176,10 +163,7 @@ void main() {
         out_m2_rgb = curr_m2;
     }
 
-    // Keep camera UBO referenced cleanly
-    float cam_guard = u_frame_params.x * 0.0;
-
-    out_m1 = vec4(out_m1_rgb + cam_guard, hist_len);
+    out_m1 = vec4(out_m1_rgb, hist_len);
     out_m2 = vec4(out_m2_rgb, curr_depth);
     out_variance = vec4(variance, hist_len);
     out_prev_normal = vec4(gnorm.rg, 0.0, 1.0);

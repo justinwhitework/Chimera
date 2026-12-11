@@ -76,6 +76,10 @@ render_resources {
   path: "/chimera/materials/passes/fx_tonemap.material"
 }
 render_resources {
+  name: "fx_aa"
+  path: "/chimera/materials/passes/fx_aa.material"
+}
+render_resources {
   name: "debug_visualize"
   path: "/chimera/debug/debug_visualize.material"
 }

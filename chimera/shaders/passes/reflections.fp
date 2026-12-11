@@ -1,229 +1,156 @@
 #version 140
 
-in vec2 var_texcoord0;
-out vec4 frag_color;
-
+#define CHIMERA_SKIP_SDF_UBO
+#define CHIMERA_SKY_ONLY
 #include "/chimera/shaders/include/common.glsl"
 #include "/chimera/shaders/include/sdf_volume.glsl"
 #include "/chimera/shaders/include/lighting_common.glsl"
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
+in vec2 var_texcoord0;
+out vec4 frag_color; // RGB = reflection radiance, A = confidence
 
-uniform u_reflections_ubo {
-    vec4 u_ssr_params; // x = strength, y = fresnel_pow, z = spatial_radius_px, w = max_roughness
-};
-
-uniform sampler2D tex_gbuffer_albedo;
 uniform sampler2D tex_gbuffer_normal;
 uniform sampler2D tex_gbuffer_pbr;
 uniform sampler2D tex_gbuffer_pos;
-uniform sampler2D tex_gbuffer_depth;
-uniform sampler2D tex_reservoir;
-uniform sampler2D tex_sdf_baked;
-uniform sampler2D tex_sdf_dyn;
+uniform sampler2D tex_lit_prev;
 uniform sampler2D tex_voxel_rad;
-uniform sampler2D tex_light_probes;
+uniform sampler2D tex_sdf_dyn;
 
-const vec2 CARDINAL_4[4] = vec2[4](
-    vec2(-1.0,  0.0),
-    vec2( 1.0,  0.0),
-    vec2( 0.0, -1.0),
-    vec2( 0.0,  1.0)
-);
-
-const vec2 SPATIAL_4[4] = vec2[4](
-    vec2(-0.866, -0.500),
-    vec2( 0.866, -0.500),
-    vec2(-0.500,  0.866),
-    vec2( 0.500,  0.866)
-);
-
-vec3 shade_ss_hit(vec2 hit_uv, out float edge_fade) {
-    vec2 suv = clamp(hit_uv, vec2(0.001), vec2(0.999));
-    edge_fade = smoothstep(0.0, 0.06, hit_uv.x)
-              * smoothstep(1.0, 0.94, hit_uv.x)
-              * smoothstep(0.0, 0.06, hit_uv.y)
-              * smoothstep(1.0, 0.94, hit_uv.y);
-
-    vec4 hit_alb = textureLod(tex_gbuffer_albedo, suv, 0.0);
-    vec4 hit_pbr = textureLod(tex_gbuffer_pbr, suv, 0.0);
-    vec3 hit_N = oct_decode(textureLod(tex_gbuffer_normal, suv, 0.0).rg);
-    vec3 hit_pos = textureLod(tex_gbuffer_pos, suv, 0.0).rgb;
-    vec3 hit_V = normalize(u_camera_pos.xyz - hit_pos);
-
-    if (unpack_shading_id(hit_alb.a) == 4) {
-        return hit_alb.rgb * max(1.0, 1.0 + hit_pbr.a * 7.0);
-    }
-
-    float sun_vis = 1.0;
-    float sun_len = length(u_sun_dir.xyz);
-    if (sun_len > 0.0001 && u_sun_color.a > 0.0) {
-        vec3 L_sun = -u_sun_dir.xyz / sun_len;
-        if (dot(hit_N, L_sun) > 0.0) {
-            sun_vis = trace_sdf_cone_shadow(tex_sdf_baked, tex_sdf_dyn, hit_pos + hit_N * 0.08, L_sun, 0.12, 16.0, 6, 0.04);
-        } else {
-            sun_vis = 0.0;
-        }
-    }
-
-    DirectLightResult direct = eval_pbr_direct(hit_pos, hit_N, hit_V, hit_alb.rgb, hit_pbr.g, hit_pbr.b, sun_vis);
-    vec3 indirect = hit_alb.rgb * (1.0 - hit_pbr.b) * sample_luminance_sdf(tex_voxel_rad, tex_light_probes, hit_pos + hit_N * 0.25).rgb;
-    vec3 emissive = hit_alb.rgb * (hit_pbr.a * 4.0);
-    return direct.total + indirect + emissive;
-}
-
-vec3 eval_offscreen_reflection(vec3 world_pos, vec3 N, vec3 R) {
-    vec3 sdf_hit_pos;
-    vec3 ro = world_pos + N * 0.10;
-    if (trace_scene_sdf(tex_sdf_baked, tex_sdf_dyn, ro, R, 0.15, 24.0, 16, sdf_hit_pos)) {
-        vec3 sdf_lum = sample_luminance_sdf(tex_voxel_rad, tex_light_probes, sdf_hit_pos).rgb;
-        return sdf_lum + eval_hemisphere_sky(R) * 0.15;
-    }
-    vec3 probe_rad = sample_luminance_sdf(tex_voxel_rad, tex_light_probes, world_pos + R * 2.0).rgb;
-    vec3 sky_rad = eval_hemisphere_sky(R);
-    return mix(sky_rad, probe_rad + sky_rad * 0.25, 0.55);
-}
+uniform u_reflections_ubo {
+    mat4 u_mtx_view;
+    mat4 u_mtx_view_proj;
+    mat4 u_mtx_prev_view_proj;
+    vec4 u_camera_pos;
+    vec4 u_frame_params;
+    vec4 u_ssr_budget; // x = max_roughness (0.65), y = mirror_steps (20), z = glossy_steps, w = unused
+    vec4 u_h1_cascades[4];
+    vec4 u_h1_rad_origins[4];
+};
 
 void main() {
-    vec2 uv = var_texcoord0;
-    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
-    if (raw_d >= 0.9999) {
+    vec4 g3 = textureLod(tex_gbuffer_pos, var_texcoord0, 0.0);
+    float depth = g3.a;
+    if (depth <= 0.001) {
         frag_color = vec4(0.0);
         return;
     }
 
-    vec4 albedo_id = textureLod(tex_gbuffer_albedo, uv, 0.0);
-    vec4 pbr = textureLod(tex_gbuffer_pbr, uv, 0.0);
-    float roughness = clamp(pbr.g, 0.04, 1.0);
-    float metallic = clamp(pbr.b, 0.0, 1.0);
-    vec3 N = oct_decode(textureLod(tex_gbuffer_normal, uv, 0.0).rg);
-    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
-    vec3 world_pos = pos_depth.rgb;
-    float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
-    vec3 V = normalize(u_camera_pos.xyz - world_pos);
-    vec3 R = reflect(-V, N);
-
-    float strength = u_ssr_params.x;
-    float fresnel_pow = max(u_ssr_params.y, 0.1);
-    float spatial_radius_px = max(u_ssr_params.z, 1.0);
-    float max_roughness = max(u_ssr_params.w, 0.05);
-
-    vec3 F0 = mix(vec3(0.04), albedo_id.rgb, metallic);
-    float NdotV = max(dot(N, V), 0.0);
-    vec3 fresnel_w = mix(F0, vec3(1.0), pow(clamp(1.0 - NdotV, 0.0, 1.0), fresnel_pow)) * max(1.0 - roughness * 0.55, 0.15);
-
-    vec3 offscreen_col = eval_offscreen_reflection(world_pos, N, R);
-    if (roughness > max_roughness || unpack_shading_id(albedo_id.a) == 4) {
-        vec3 fb = offscreen_col * fresnel_w * strength * max(1.0 - roughness, 0.0);
-        frag_color = vec4(fb, 0.0);
+    vec4 g2 = textureLod(tex_gbuffer_pbr, var_texcoord0, 0.0);
+    float roughness = clamp(g2.g, 0.05, 0.98);
+    float max_rough = max(u_ssr_budget.x, 0.22);
+    if (roughness >= max_rough) {
+        frag_color = vec4(0.0);
         return;
     }
 
-    vec4 res = textureLod(tex_reservoir, uv, 0.0);
+    vec4 g1 = textureLod(tex_gbuffer_normal, var_texcoord0, 0.0);
+    vec3 world_pos = g3.rgb;
+    vec3 N = oct_decode(g1.rg);
 
-    // Checkerboard neighbor fill when pixel was checkerboard-skipped (z ~= -1.0)
-    if (res.z < -0.5 && res.z > -1.5) {
-        float best_score = -1.0;
-        vec4 best_res = vec4(0.0);
-        for (int i = 0; i < 4; i++) {
-            vec2 n_uv = clamp(uv + CARDINAL_4[i] * u_screen_params.xy, vec2(0.001), vec2(0.999));
-            float n_raw_d = textureLod(tex_gbuffer_depth, n_uv, 0.0).r;
-            if (n_raw_d >= 0.9999) continue;
-            float n_d = linearize_depth(n_raw_d, u_proj_params);
-            vec3 n_N = oct_decode(textureLod(tex_gbuffer_normal, n_uv, 0.0).rg);
-            vec4 n_res = textureLod(tex_reservoir, n_uv, 0.0);
-            if (n_res.z < 0.0) continue;
+    vec3 V = normalize(u_camera_pos.xyz - world_pos);
+    vec3 R = reflect(-V, N);
+    vec3 sky = eval_sky_radiance(R);
+    float vox_w = u_h1_cascades[0].w;
 
-            float w_d = exp(-abs(n_d - lin_depth) / max(lin_depth * 0.10, 0.05));
-            float w_n = max(dot(N, n_N), 0.0);
-            float score = w_d * w_n * (n_res.z > 0.0 ? 2.0 : 0.5);
-            if (score > best_score) {
-                best_score = score;
-                best_res = n_res;
-            }
-        }
-        if (best_score > 0.05) {
-            res = best_res;
-        }
+    // Glossy surfaces (0.22..0.65): direct noise-free 4-cascade SDFRT cone reflections
+    if (roughness >= 0.22) {
+        vec4 vox_cone = h1_trace_radiance_cone(
+            tex_sdf_dyn, tex_voxel_rad,
+            world_pos + N * (0.55 * vox_w), R,
+            mix(0.03, 0.38, roughness * roughness), u_h1_cascades, u_h1_rad_origins
+        );
+        vec3 glossy_rad = min(mix(sky, vox_cone.rgb, clamp(vox_cone.a, 0.0, 0.92)), vec3(8.0));
+        frag_color = vec4(glossy_rad, 1.0);
+        return;
     }
 
-    vec3 refl_radiance = offscreen_col;
-    float confidence = 0.0;
+    // Mirror surfaces (< 0.22): deterministic 20-step SSRT + 4-step binary refinement
+    vec3 origin = world_pos + N * (0.04 + depth * 0.003);
+    float t = 0.06;
+    float step_len = 0.16;
+    float step_grow = 1.11;
+    int max_steps = clamp(int(u_ssr_budget.y + 0.5), 8, 32);
+    float t_prev = 0.0;
+    bool hit = false;
+    int hit_step = 0;
+    float hit_thick_ratio = 0.0;
+    vec2 hit_uv = vec2(0.0);
 
-    if (roughness < 0.15) {
-        // Mirror surface: crisp center reservoir hit with offscreen fallback
-        if (res.z > 0.0) {
-            float edge_fade;
-            vec3 ss_col = shade_ss_hit(res.xy, edge_fade);
-            refl_radiance = mix(offscreen_col, ss_col, edge_fade);
-            confidence = edge_fade;
+    for (int i = 0; i < 32; ++i) {
+        if (i >= max_steps) break;
+        vec3 p = origin + R * t;
+        float cw;
+        vec3 proj = project_world_to_uv(p, u_mtx_view_proj, cw);
+        if (cw <= 0.0 || !uv_in_bounds(proj.xy)) break;
+
+        float ray_d = -(u_mtx_view * vec4(p, 1.0)).z;
+        float scene_d = textureLod(tex_gbuffer_pos, proj.xy, 0.0).a;
+        if (scene_d > 0.001) {
+            float diff = ray_d - scene_d;
+            float thickness = max(0.45 + t * 0.08, step_len * 1.4);
+            if (diff > 0.02 && diff < thickness) {
+                hit_uv = proj.xy;
+                float lo = t_prev;
+                float hi = t;
+                for (int b = 0; b < 4; ++b) {
+                    float mid = 0.5 * (lo + hi);
+                    vec3 mp = origin + R * mid;
+                    float mcw;
+                    vec3 mproj = project_world_to_uv(mp, u_mtx_view_proj, mcw);
+                    float mrd = -(u_mtx_view * vec4(mp, 1.0)).z;
+                    float msd = textureLod(tex_gbuffer_pos, clamp(mproj.xy, vec2(0.001), vec2(0.999)), 0.0).a;
+                    if (msd > 0.001 && mrd > msd) {
+                        hi = mid;
+                        hit_uv = mproj.xy;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                hit = true;
+                hit_step = i;
+                hit_thick_ratio = clamp(diff / max(thickness, 1e-4), 0.0, 1.0);
+                break;
+            }
+        }
+        t_prev = t;
+        t += step_len;
+        step_len *= step_grow;
+    }
+
+    vec3 refl_rad = vec3(0.0);
+    if (hit && uv_in_bounds(hit_uv)) {
+        vec3 hit_wpos = textureLod(tex_gbuffer_pos, hit_uv, 0.0).rgb;
+        float prev_w;
+        vec3 prev_proj = project_world_to_uv(hit_wpos, u_mtx_prev_view_proj, prev_w);
+        vec2 sample_uv = (u_frame_params.w > 0.5 && prev_w > 0.0 && uv_in_bounds(prev_proj.xy)) ? prev_proj.xy : hit_uv;
+        vec3 ss_col = textureLod(tex_lit_prev, sample_uv, 0.0).rgb;
+
+        vec2 edge = min(hit_uv, 1.0 - hit_uv);
+        float edge_fade = smoothstep(0.0, 0.30, min(edge.x, edge.y));
+        float back_fade = smoothstep(0.65, -0.15, dot(R, V));
+        float dist_fade = smoothstep(float(max_steps), float(max_steps) * 0.50, float(hit_step));
+        float thick_fade = smoothstep(1.0, 0.40, hit_thick_ratio);
+        float ssrt_conf = pow(clamp(edge_fade * back_fade * dist_fade * thick_fade, 0.0, 1.0), 1.35);
+
+        if (ssrt_conf < 0.99) {
+            vec4 vox_cone = h1_trace_radiance_cone(
+                tex_sdf_dyn, tex_voxel_rad,
+                world_pos + N * (0.55 * vox_w), R,
+                mix(0.02, 0.38, roughness * roughness), u_h1_cascades, u_h1_rad_origins
+            );
+            vec3 fallback_rad = mix(sky, vox_cone.rgb, clamp(vox_cone.a, 0.0, 0.92));
+            refl_rad = mix(fallback_rad, ss_col, ssrt_conf);
+        } else {
+            refl_rad = ss_col;
         }
     } else {
-        // Glossy surface: spatial ReSTIR reuse across rotated 4-tap neighborhood + center
-        vec3 rad_sum = vec3(0.0);
-        float w_sum = 0.0;
-        float hit_w_sum = 0.0;
-
-        if (res.z > 0.0) {
-            float edge_fade;
-            vec3 c_col = shade_ss_hit(res.xy, edge_fade);
-            float wc = max(res.w, 1.0) * edge_fade;
-            rad_sum += c_col * wc;
-            w_sum += wc;
-            hit_w_sum += edge_fade;
-        } else {
-            rad_sum += offscreen_col * 0.5;
-            w_sum += 0.5;
-        }
-
-        float ang = ign(gl_FragCoord.xy + vec2(u_frame_params.x * 19.0, 3.0)) * 6.2831853;
-        float cs = cos(ang);
-        float sn = sin(ang);
-        mat2 rot = mat2(cs, sn, -sn, cs);
-        float rad_scale = spatial_radius_px * clamp(roughness * 1.5, 0.35, 1.0);
-
-        for (int i = 0; i < 4; i++) {
-            vec2 n_uv = clamp(uv + (rot * SPATIAL_4[i]) * rad_scale * u_screen_params.xy, vec2(0.001), vec2(0.999));
-            float n_raw_d = textureLod(tex_gbuffer_depth, n_uv, 0.0).r;
-            if (n_raw_d >= 0.9999) continue;
-
-            float n_d = linearize_depth(n_raw_d, u_proj_params);
-            vec3 n_N = oct_decode(textureLod(tex_gbuffer_normal, n_uv, 0.0).rg);
-            vec4 n_res = textureLod(tex_reservoir, n_uv, 0.0);
-            if (n_res.z < 0.0) continue;
-
-            float w_d = exp(-abs(n_d - lin_depth) / max(lin_depth * 0.10, 0.05));
-            float w_n = pow(max(dot(N, n_N), 0.0), 16.0);
-            float w_geo = w_d * w_n;
-            if (w_geo < 0.01) continue;
-
-            if (n_res.z > 0.0) {
-                float edge_fade;
-                vec3 n_col = shade_ss_hit(n_res.xy, edge_fade);
-                float wn = w_geo * clamp(n_res.w, 1.0, 8.0) * edge_fade;
-                rad_sum += n_col * wn;
-                w_sum += wn;
-                hit_w_sum += w_geo * edge_fade;
-            } else {
-                float wn = w_geo * 0.35;
-                rad_sum += offscreen_col * wn;
-                w_sum += wn;
-            }
-        }
-
-        refl_radiance = rad_sum / max(w_sum, 1e-5);
-        confidence = clamp(hit_w_sum * 0.25, 0.0, 1.0);
+        vec4 vox_cone = h1_trace_radiance_cone(
+            tex_sdf_dyn, tex_voxel_rad,
+            world_pos + N * (0.55 * vox_w), R,
+            mix(0.02, 0.38, roughness * roughness), u_h1_cascades, u_h1_rad_origins
+        );
+        refl_rad = mix(sky, vox_cone.rgb, clamp(vox_cone.a, 0.0, 0.92));
     }
 
-    vec3 out_spec = max(refl_radiance * fresnel_w * strength, vec3(0.0));
-    frag_color = vec4(out_spec, confidence);
+    frag_color = vec4(min(refl_rad, vec3(8.0)), 1.0);
 }

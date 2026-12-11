@@ -11,8 +11,6 @@ uniform chimera_camera_ubo {
     vec4 u_proj_params;
     vec4 u_frame_params;
     mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
     mat4 u_mtx_prev_view_proj;
 };
 

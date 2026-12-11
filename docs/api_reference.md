@@ -77,7 +77,7 @@ Creates or replaces a named Filter Chain with an array of effect descriptors/fun
 Appends an effect (or inserts at `index`) into chain `name`. Creates the chain if it does not yet exist.
 - `effect` may be:
   - A table `{ name = "...", execute = function(self, input_rt, output_rt, pool, ctx, params) ... end, enabled = true, params = {...} }`
-  - Or a pass/effect module created via `fx_bloom.new(...)` / `fx_tonemap.new(...)`.
+  - Or a pass/effect module created via `fx_aa.new(...)` / `fx_bloom.new(...)` / `fx_tonemap.new(...)`.
 
 ### `chimera.remove_from_chain(name, effect_name_or_index)`
 Removes an effect from chain `name` by name or 1-based index.
@@ -128,6 +128,9 @@ Returns the resolved SDF & Lightfield configuration table.
 ### `chimera.set_luminance_enabled(enabled)`
 Toggles `u_sdf_meta.y` (`0` = 3D Lightfield standard fallback, `1` = 3D luminance volume + Lightfield blend).
 
+### `chimera.configure_baked_sdf(origin, voxel_size)`
+Sets the world origin `{ x, y, z }` (or `vmath.vector3`) and voxel size (default `0.5` m) for the `2048×1024` static baked SDF (`256×32×256` with inverted alpha `255 - d_byte`).
+
 ---
 
 ## 5. Lights
@@ -150,8 +153,14 @@ Adds a dynamic spot light (up to `8` active): `{ pos, dir, radius, inner_angle, 
 ### `chimera.update_spot_light(id, opts)` / `chimera.remove_spot_light(id)`
 Updates or removes spot light `id`.
 
+### `chimera.add_area_box_light(opts)`
+Adds an axis-aligned Area Box light (up to `4` active): `{ pos, half_extents, falloff, color, intensity }`. Contributes to both direct `deferred_composite` lighting and `light_probes` injection. Returns `id`.
+
+### `chimera.update_area_box_light(id, opts)` / `chimera.remove_area_box_light(id)`
+Updates or removes Area Box light `id`.
+
 ### `chimera.clear_lights()` / `chimera.reset_lights()`
-Clears dynamic point/spot lights or resets all lights to defaults.
+Clears dynamic point/spot/area lights or resets all lights to defaults.
 
 ---
 
@@ -185,6 +194,9 @@ Returns the active denoiser configuration table.
 ### `chimera.set_camera(view, proj)`
 Optional manual view/projection override when not using a Defold camera component.
 
+### `chimera.notify_camera_cut()`
+Invalidates temporal SVGF/ReSTIR history and forces a full 4-cascade clipmap rebuild on the next frame (preventing ghosting on teleports or cuts).
+
 ### `chimera.set_debug_view(mode, cascade_idx, chain_rt_name)`
 Switches debug visualization (`0` = Final, `1..15` = buffer/SDF/Lightfield views). `cascade_idx` (`0..7`) selects which SDF cascade mode `12` raycasts.
 
@@ -192,4 +204,4 @@ Switches debug visualization (`0` = Final, `1..15` = buffer/SDF/Lightfield views
 Starts or stops the opt-in LuaSocket HTTP buffer inspector (default port `8001`, route `/buffers`). No-op if `chimera/debug/` has been stripped.
 
 ### `chimera.get_stats()`
-Returns `{ frame_index, profile, width, height, pass_count, active_passes, light_counts, sdf_cascades, luminance_enabled }`.
+Returns `{ frame_index, profile, width, height, pass_count, active_passes, light_counts, area_lights, sdf_cascades, luminance_enabled }`.

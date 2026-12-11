@@ -10,23 +10,10 @@ uniform sampler2D tex_history;
 uniform sampler2D tex_gbuffer_normal;
 uniform sampler2D tex_variance;
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
 uniform reproj_params_ubo {
+    vec4 u_frame_params;  // w = history_valid (0 or 1)
     vec4 u_reproj_params; // x = channel (0/1/2), y = min_alpha, z = clamp_sigma, w = 0.0
-};
-
-uniform rt_texel_ubo {
-    vec4 u_rt_texel; // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
+    vec4 u_rt_texel;      // x = inv_rt_w, y = inv_rt_h, z = 0.0, w = 0.0
 };
 
 void main() {
@@ -40,8 +27,8 @@ void main() {
     vec4 var_s = textureLod(tex_variance, uv, 0.0);
     float hist_len = max(var_s.a, 1.0);
 
-    if (prev_uv.x < 0.0 || prev_uv.x > 1.0 || prev_uv.y < 0.0 || prev_uv.y > 1.0 || hist_len <= 1.05) {
-        out_color = curr + u_frame_params.x * 0.0;
+    if (u_frame_params.w < 0.5 || prev_uv.x < 0.0 || prev_uv.x > 1.0 || prev_uv.y < 0.0 || prev_uv.y > 1.0 || hist_len <= 1.05) {
+        out_color = curr;
         return;
     }
 
@@ -65,5 +52,5 @@ void main() {
     vec4 hist = clamp(textureLod(tex_history, prev_uv, 0.0), clamp_min, clamp_max);
     float alpha = clamp(max(u_reproj_params.y, 1.0 / hist_len), 0.0, 1.0);
 
-    out_color = mix(hist, curr, alpha) + u_frame_params.x * 0.0;
+    out_color = mix(hist, curr, alpha);
 }

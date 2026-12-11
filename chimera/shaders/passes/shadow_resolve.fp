@@ -5,18 +5,9 @@ out vec4 frag_color;
 
 #include "/chimera/shaders/include/common.glsl"
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
+uniform u_shadow_resolve_ubo {
     vec4 u_proj_params;
     vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
-
-uniform u_shadow_resolve_ubo {
     vec4 u_resolve_params; // x = target_w, y = target_h, z = spatial_radius_px, w = 0.0
 };
 

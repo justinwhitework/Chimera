@@ -1,4 +1,4 @@
---- Pass 2C: 3D Lightfield irradiance (standard fallback when dynamic luminance is off).
+--- Pass 2C: H1 4-Cascade 3D Lightfield Injection (Slice 3 / 15 Hz or warmup/cut).
 -- @module chimera.passes.pass_light_probes
 
 local gfx = require("chimera.core.gfx")
@@ -19,9 +19,7 @@ function M.execute(self, pool, ctx)
         return
     end
 
-    local hz = (lf_cfg and lf_cfg.update_hz) or 10
-    local interval = math.max(1, math.floor(60 / math.max(hz, 1) + 0.5))
-    if ctx.frame_index > 1 and (ctx.frame_index % interval) ~= 0 then
+    if not ctx.voxel_full_rebuild and ctx.voxel_slice ~= 3 then
         return
     end
 
@@ -38,28 +36,19 @@ function M.execute(self, pool, ctx)
     render.set_render_target(rt)
     render.set_viewport(0, 0, w, h)
 
-    ctx:apply_camera_to_constants(ctx.pass_constants)
-    lights.apply_to_constants(ctx.pass_constants, environment)
-    environment.apply_sdf_to_constants(ctx.pass_constants, ctx.v4_camera_pos)
+    lights.apply_to_constants(ctx.pass_constants, environment, true)
+    environment.apply_h1_clipmap_to_constants(ctx.pass_constants)
 
-    local slice_count = (lf_cfg and lf_cfg.slice_count) or 16
-    local shadow_steps = (lf_cfg and lf_cfg.shadow_steps) or 12
-    ctx.v4_probe_params.x = 0.0
-    ctx.v4_probe_params.y = slice_count
-    ctx.v4_probe_params.z = environment.is_luminance_enabled() and 0.35 or 0.0
-    ctx.v4_probe_params.w = shadow_steps
+    ctx.v4_probe_params.x = (lf_cfg and lf_cfg.shadow_steps) or 12
+    ctx.v4_probe_params.y, ctx.v4_probe_params.z, ctx.v4_probe_params.w = 0.0, 0.0, 0.0
     ctx.pass_constants.u_probe_params = ctx.v4_probe_params
 
-    render.enable_texture(0, pool:get_rt("sdf_baked"), gfx.BUFFER_COLOR0_BIT)
-    render.enable_texture(1, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
-    render.enable_texture(2, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(0, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
 
     render.enable_material(self.material or "light_probes")
     ctx:draw_fullscreen(ctx.pass_constants)
     render.disable_material()
 
-    render.disable_texture(2)
-    render.disable_texture(1)
     render.disable_texture(0)
 end
 

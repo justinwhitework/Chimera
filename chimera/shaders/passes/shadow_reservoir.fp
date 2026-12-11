@@ -1,167 +1,158 @@
 #version 140
 
-in vec2 var_texcoord0;
-out vec4 frag_color;
-
+#define CHIMERA_SKIP_SDF_UBO
 #include "/chimera/shaders/include/common.glsl"
 #include "/chimera/shaders/include/sdf_volume.glsl"
-#include "/chimera/shaders/include/lighting_common.glsl"
 
-uniform chimera_camera_ubo {
-    vec4 u_camera_pos;
-    vec4 u_screen_params;
-    vec4 u_proj_params;
-    vec4 u_frame_params;
-    mat4 u_mtx_view;
-    mat4 u_mtx_inv_view;
-    mat4 u_mtx_view_proj;
-    mat4 u_mtx_prev_view_proj;
-};
+in vec2 var_texcoord0;
+out vec4 frag_color; // R = sun_vis, G = hit_dist_norm, B = weight_sum, A = linear_depth
+
+uniform sampler2D tex_gbuffer_normal;
+uniform sampler2D tex_gbuffer_pos;
+uniform sampler2D tex_prev_shadow_res;
+uniform sampler2D tex_sdf_dyn;
 
 uniform u_shadow_res_ubo {
+    mat4 u_mtx_view;
+    mat4 u_mtx_view_proj;
+    vec4 u_frame_params;  // x = frame_idx, y = time, z = dt, w = history_valid
+    vec4 u_sun_dir;       // xyz = light travel dir, w = cone_angle
+    vec4 u_h1_cascades[4];
     vec4 u_rt_budget;     // x = ray_count, y = hiz_steps, z = sdf_steps, w = temporal_max_M
     vec4 u_shadow_params; // x = max_dist, y = step_size, z = thickness, w = cone_angle
 };
 
-uniform sampler2D tex_gbuffer_normal;
-uniform sampler2D tex_gbuffer_pos;
-uniform sampler2D tex_gbuffer_depth;
-uniform sampler2D tex_hiz;
-uniform sampler2D tex_prev_shadow_res;
-uniform sampler2D tex_sdf_baked;
-uniform sampler2D tex_sdf_dyn;
+float trace_ssrt_shadow_ray(vec3 origin, vec3 world_pos, vec3 N, vec3 dir, float jitter, float max_sdf_dist, float cone_ang, out float hit_t) {
+    hit_t = 1.0;
+    float max_ss_dist = 2.8;
+    float t = 0.05 + jitter * 0.08;
+    float step_len = max(u_shadow_params.y, 0.25);
+    bool ss_hit = false;
+    bool went_offscreen = false;
+    float ss_hit_t = max_ss_dist;
+    float t_ss_end = t;
+    float border_fade = 1.0;
 
-void build_basis(vec3 n, out vec3 t, out vec3 b) {
-    vec3 up = abs(n.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    t = normalize(cross(up, n));
-    b = cross(n, t);
-}
-
-float trace_hiz_shadow(vec3 ro_world, vec3 rd_world, int hiz_steps, float step_size, float thickness, float max_dist) {
-    vec3 ro_view = (u_mtx_view * vec4(ro_world, 1.0)).xyz;
-    vec3 rd_view = normalize((u_mtx_view * vec4(rd_world, 0.0)).xyz);
-
-    float t = step_size;
-    float ss_max = min(max_dist, 16.0);
-    for (int i = 0; i < 16; i++) {
-        if (i >= hiz_steps || t > ss_max) break;
-        vec3 p_view = ro_view + rd_view * t;
-        if (p_view.z >= -u_screen_params.z) break;
-
-        vec2 ray_uv = project_to_uv(p_view, u_proj_params);
-        if (ray_uv.x <= 0.001 || ray_uv.x >= 0.999 || ray_uv.y <= 0.001 || ray_uv.y >= 0.999) {
+    for (int i = 0; i < 6; ++i) {
+        if (t > max_ss_dist) break;
+        vec3 p = origin + dir * t;
+        float clip_w;
+        vec3 proj = project_world_to_uv(p, u_mtx_view_proj, clip_w);
+        if (clip_w <= 0.0 || !uv_in_bounds(proj.xy)) {
+            went_offscreen = true;
+            border_fade = 0.0;
+            t_ss_end = t;
             break;
         }
 
-        float ray_d = -p_view.z;
-        float hiz_min_raw = textureLod(tex_hiz, ray_uv, 0.0).r;
-        float hiz_min_d = linearize_depth(hiz_min_raw, u_proj_params);
-
-        if (ray_d > hiz_min_d) {
-            float fine_raw = textureLod(tex_gbuffer_depth, ray_uv, 0.0).r;
-            if (fine_raw < 0.9999) {
-                float scene_d = linearize_depth(fine_raw, u_proj_params);
-                float eff_thick = thickness * (1.0 + t * 0.12);
-                if (ray_d > scene_d + 0.03 && ray_d < scene_d + eff_thick) {
-                    return 0.0;
-                }
+        float ray_depth = -(u_mtx_view * vec4(p, 1.0)).z;
+        float scene_d = textureLod(tex_gbuffer_pos, proj.xy, 0.0).a;
+        if (scene_d > 0.001) {
+            float thickness = max(u_shadow_params.z, 0.30) + t * 0.06;
+            float diff = ray_depth - scene_d;
+            if (diff > 0.04 && diff < thickness) {
+                vec2 edge = min(proj.xy, 1.0 - proj.xy);
+                border_fade = smoothstep(0.0, 0.06, min(edge.x, edge.y));
+                ss_hit = true;
+                ss_hit_t = t;
+                hit_t = clamp(t / max_ss_dist, 0.0, 1.0);
+                break;
             }
         }
-
-        t += step_size * (1.0 + float(i) * 0.30);
+        t += step_len;
+        step_len *= 1.25;
+        t_ss_end = t;
     }
-    return 1.0;
+
+    float ss_vis = 1.0;
+    if (ss_hit) {
+        float range_fade = 1.0 - smoothstep(1.8, max_ss_dist, ss_hit_t);
+        float penumbra = smoothstep(0.8, max_ss_dist, ss_hit_t) * 0.06;
+        ss_vis = mix(1.0, penumbra, range_fade * border_fade);
+    }
+
+    if (!ss_hit || border_fade < 0.99 || ss_hit_t > 1.8) {
+        float vox_w = u_h1_cascades[0].w;
+        vec3 sdf_ro = world_pos + N * (0.85 * vox_w);
+        float t_sdf_start = went_offscreen
+            ? max(t_ss_end, 1.15 * vox_w)
+            : max(min(t_ss_end, 2.2), 1.15 * vox_w);
+        float sdf_vis = h1_trace_sdf_shadow(tex_sdf_dyn, sdf_ro, dir, t_sdf_start, max_sdf_dist, cone_ang * 1.5, u_h1_cascades);
+        if (sdf_vis < ss_vis) {
+            hit_t = min(hit_t, clamp(t_sdf_start / max_sdf_dist, 0.0, 1.0));
+        }
+        return min(ss_vis, sdf_vis);
+    }
+
+    return ss_vis;
 }
 
 void main() {
-    vec2 uv = var_texcoord0;
-    float raw_d = textureLod(tex_gbuffer_depth, uv, 0.0).r;
-    if (raw_d >= 0.9999) {
-        frag_color = vec4(1.0, 1.0, 0.0, 0.0);
+    vec4 g3 = textureLod(tex_gbuffer_pos, var_texcoord0, 0.0);
+    float depth = g3.a;
+    if (depth <= 0.001) {
+        frag_color = vec4(1.0, 1.0, 1.0, 0.0);
         return;
     }
 
-    vec4 norm_motion = textureLod(tex_gbuffer_normal, uv, 0.0);
-    vec3 N = oct_decode(norm_motion.rg);
-    vec4 pos_depth = textureLod(tex_gbuffer_pos, uv, 0.0);
-    vec3 world_pos = pos_depth.rgb;
-    float lin_depth = pos_depth.a > 0.0 ? pos_depth.a : linearize_depth(raw_d, u_proj_params);
+    vec4 g1 = textureLod(tex_gbuffer_normal, var_texcoord0, 0.0);
+    vec3 N = oct_decode(g1.rg);
+    vec2 velocity = g1.ba;
+    vec3 world_pos = g3.rgb;
 
     float sun_len = length(u_sun_dir.xyz);
-    if (sun_len < 0.0001 || u_sun_color.a <= 0.0) {
-        frag_color = vec4(1.0, 1.0, 1.0, lin_depth);
+    if (sun_len < 0.0001) {
+        frag_color = vec4(1.0, 1.0, 1.0, depth);
+        return;
+    }
+    vec3 sun_dir = -u_sun_dir.xyz / sun_len;
+
+    if (dot(N, sun_dir) <= 0.001) {
+        frag_color = vec4(0.0, 0.0, 8.0, depth);
         return;
     }
 
-    vec3 L_sun = -u_sun_dir.xyz / sun_len;
-    float NdotL = dot(N, L_sun);
+    float frame = u_frame_params.x;
+    mat3 sun_basis = build_onb(sun_dir);
+    vec3 ray_origin = world_pos + N * (0.04 + depth * 0.004);
+    float max_dist = max(u_shadow_params.x, 8.0);
+    float cone_ang = max(u_shadow_params.w > 0.0 ? u_shadow_params.w : u_sun_dir.w, 0.02);
+    float temp_cap = max(u_rt_budget.w, 1.0);
+    int ray_count = clamp(int(u_rt_budget.x + 0.5), 1, 2);
 
-    int ray_count = clamp(int(u_rt_budget.x + 0.5), 1, 4);
-    int hiz_steps = clamp(int(u_rt_budget.y + 0.5), 1, 16);
-    int sdf_steps = clamp(int(u_rt_budget.z + 0.5), 1, 16);
-    float temporal_max_M = max(u_rt_budget.w, 1.0);
+    float vis_sum = 0.0;
+    float dist_sum = 0.0;
+    for (int r = 0; r < 2; ++r) {
+        if (r >= ray_count) break;
+        float j0 = ign(gl_FragCoord.xy + vec2(float(r) * 19.0, 0.0) + vec2(frame * 1.73, frame * 0.91));
+        float j1 = hash12(gl_FragCoord.xy + vec2(frame * 3.17 + float(r) * 7.0, 29.3));
+        float angle = j1 * 6.2831853;
+        float rad = sqrt(j0) * cone_ang;
+        vec3 jittered_dir = normalize(sun_basis * vec3(cos(angle) * rad, sin(angle) * rad, 1.0));
+        float rd_dist;
+        vis_sum += trace_ssrt_shadow_ray(ray_origin, world_pos, N, jittered_dir, j0, max_dist, cone_ang, rd_dist);
+        dist_sum += rd_dist;
+    }
 
-    float max_dist = max(u_shadow_params.x, 1.0);
-    float step_size = max(u_shadow_params.y, 0.02);
-    float thickness = max(u_shadow_params.z, 0.05);
-    float cone_angle = max(u_shadow_params.w > 0.0 ? u_shadow_params.w : u_sun_dir.w, 0.005);
+    float curr_vis = vis_sum / float(ray_count);
+    float curr_dist = dist_sum / float(ray_count);
+    float curr_w = float(ray_count);
 
-    float curr_vis = 0.0;
-    if (NdotL > 0.0) {
-        vec3 T, B;
-        build_basis(L_sun, T, B);
-        vec3 ray_origin = world_pos + N * max(0.03, lin_depth * 0.003);
-
-        float vis_sum = 0.0;
-        for (int r = 0; r < 4; r++) {
-            if (r >= ray_count) break;
-            float j1 = ign(gl_FragCoord.xy + vec2(float(r) * 17.0, u_frame_params.x * 7.0));
-            float j2 = hash13(vec3(gl_FragCoord.xy, u_frame_params.x * 11.3 + float(r) * 29.1));
-            float phi = 2.0 * CHIMERA_PI * j1;
-            float rad = cone_angle * sqrt(j2);
-            vec3 rd = normalize(L_sun + (T * cos(phi) + B * sin(phi)) * rad);
-
-            float ss_vis = trace_hiz_shadow(ray_origin, rd, hiz_steps, step_size, thickness, max_dist);
-            float ray_vis = ss_vis;
-            if (ss_vis > 0.001) {
-                float sdf_vis = trace_sdf_cone_shadow(
-                    tex_sdf_baked, tex_sdf_dyn,
-                    ray_origin, rd, 0.10, max_dist, sdf_steps, cone_angle
-                );
-                ray_vis = min(ss_vis, sdf_vis);
+    if (u_frame_params.w > 0.5) {
+        vec2 prev_uv = var_texcoord0 - velocity;
+        if (uv_in_bounds(prev_uv)) {
+            vec4 prev = textureLod(tex_prev_shadow_res, prev_uv, 0.0);
+            float prev_depth = prev.a;
+            float rel_depth = abs(depth - prev_depth) / max(depth, 0.5);
+            if (prev_depth > 0.001 && rel_depth < 0.08) {
+                float prev_w = min(prev.b, temp_cap);
+                float total_w = prev_w + curr_w;
+                curr_vis = (prev.r * prev_w + curr_vis * curr_w) / total_w;
+                curr_dist = (prev.g * prev_w + curr_dist * curr_w) / total_w;
+                curr_w = total_w;
             }
-            vis_sum += ray_vis;
-        }
-        curr_vis = vis_sum / float(ray_count);
-    }
-
-    // Reproject via G-Buffer COLOR1.ba motion vectors (fallback to u_mtx_prev_view_proj)
-    vec2 motion = norm_motion.ba;
-    vec2 prev_uv;
-    if (dot(motion, motion) >= 1e-10) {
-        prev_uv = uv - motion;
-    } else {
-        vec4 prev_clip = u_mtx_prev_view_proj * vec4(world_pos, 1.0);
-        prev_uv = (prev_clip.xy / max(prev_clip.w, 0.0001)) * 0.5 + 0.5;
-    }
-
-    float out_vis = curr_vis;
-    float M_curr = float(ray_count);
-    float M_new = min(M_curr, temporal_max_M);
-
-    if (prev_uv.x >= 0.0 && prev_uv.x <= 1.0 && prev_uv.y >= 0.0 && prev_uv.y <= 1.0) {
-        vec4 prev_res = textureLod(tex_prev_shadow_res, prev_uv, 0.0);
-        float prev_M = prev_res.b;
-        float prev_depth = prev_res.a;
-        bool depth_ok = (prev_M > 0.0) && (abs(prev_depth - lin_depth) / max(lin_depth, 0.1) < 0.12);
-        if (depth_ok) {
-            float M_prev = min(prev_M, temporal_max_M);
-            M_new = min(M_prev + M_curr, temporal_max_M);
-            float alpha = clamp(M_curr / max(M_new, 1.0), 0.04, 1.0);
-            out_vis = mix(prev_res.r, curr_vis, alpha);
         }
     }
 
-    // R = reservoir visibility, G = weight sum, B = M sample count, A = linear depth for disocclusion
-    frag_color = vec4(clamp(out_vis, 0.0, 1.0), M_new, M_new, lin_depth);
+    frag_color = vec4(curr_vis, curr_dist, curr_w, depth);
 }

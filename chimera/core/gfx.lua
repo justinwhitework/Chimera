@@ -34,6 +34,9 @@ local M = {
     BLEND_ONE_MINUS_SRC_ALPHA = (g and g.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA) or (r and r.BLEND_ONE_MINUS_SRC_ALPHA),
     BLEND_ONE = (g and g.BLEND_FACTOR_ONE) or (r and r.BLEND_ONE),
 
+    COMPARE_FUNC_ALWAYS = (g and g.COMPARE_FUNC_ALWAYS) or (r and r.COMPARE_FUNC_ALWAYS) or 0,
+    COMPARE_FUNC_LEQUAL = (g and g.COMPARE_FUNC_LEQUAL) or (r and r.COMPARE_FUNC_LEQUAL) or 1,
+
     TEXTURE_BIT = (r and r.TEXTURE_BIT) or 0,
 }
 
