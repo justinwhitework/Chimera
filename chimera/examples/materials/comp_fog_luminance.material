@@ -1,0 +1,508 @@
+name: "comp_fog_luminance"
+tags: "transparent_volume"
+vertex_program: "/chimera/shaders/examples/volume_proxy.vp"
+fragment_program: "/chimera/shaders/examples/comp_fog_luminance.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "mtx_worldviewproj"
+  type: CONSTANT_TYPE_WORLDVIEWPROJ
+}
+vertex_constants {
+  name: "mtx_world"
+  type: CONSTANT_TYPE_WORLD
+}
+fragment_constants {
+  name: "u_camera_pos"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_screen_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.00078125
+    y: 0.00138889
+    z: 0.1
+    w: 1000.0
+  }
+}
+fragment_constants {
+  name: "u_proj_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 1.0
+    z: -1.0002
+    w: -0.20002
+  }
+}
+fragment_constants {
+  name: "u_frame_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.016
+    w: 0.0
+  }
+}
+fragment_constants {
+  name: "u_mtx_view"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 1.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 1.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_mtx_inv_view"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 1.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 1.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_mtx_view_proj"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 1.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 1.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_mtx_prev_view_proj"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 1.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 1.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_ambient_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.25
+    y: 0.30
+    z: 0.40
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_sky_zenith"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.20
+    y: 0.45
+    z: 0.85
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_sky_horizon"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.65
+    y: 0.78
+    z: 0.92
+    w: 0.0
+  }
+}
+fragment_constants {
+  name: "u_sky_ground"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.18
+    y: 0.16
+    z: 0.14
+    w: 0.0
+  }
+}
+fragment_constants {
+  name: "u_sun_dir"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: -0.4
+    y: -0.8
+    z: -0.45
+    w: 0.04
+  }
+}
+fragment_constants {
+  name: "u_sun_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.95
+    z: 0.85
+    w: 2.0
+  }
+}
+fragment_constants {
+  name: "u_point_pos"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_point_color"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_spot_pos"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_spot_dir"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+  value { x: 0.0 y: -1.0 z: 0.0 w: 0.8 }
+}
+fragment_constants {
+  name: "u_spot_color"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_spot_params"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.9 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_sdf_meta"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 1.0
+    y: 0.0
+    z: 64.0
+    w: -1.0
+  }
+}
+fragment_constants {
+  name: "u_sdf_bounds_min"
+  type: CONSTANT_TYPE_USER
+  value { x: -32.0 y: -4.0 z: -32.0 w: 0.5 }
+  value { x: -64.0 y: -8.0 z: -64.0 w: 1.0 }
+  value { x: -128.0 y: -16.0 z: -128.0 w: 2.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 4.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 4.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 4.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 4.0 }
+  value { x: -256.0 y: -32.0 z: -256.0 w: 4.0 }
+}
+fragment_constants {
+  name: "u_sdf_bounds_max"
+  type: CONSTANT_TYPE_USER
+  value { x: 32.0 y: 12.0 z: 32.0 w: 32.0 }
+  value { x: 64.0 y: 24.0 z: 64.0 w: 32.0 }
+  value { x: 128.0 y: 48.0 z: 128.0 w: 32.0 }
+  value { x: 256.0 y: 96.0 z: 256.0 w: 32.0 }
+  value { x: 256.0 y: 96.0 z: 256.0 w: 32.0 }
+  value { x: 256.0 y: 96.0 z: 256.0 w: 32.0 }
+  value { x: 256.0 y: 96.0 z: 256.0 w: 32.0 }
+  value { x: 256.0 y: 96.0 z: 256.0 w: 32.0 }
+}
+fragment_constants {
+  name: "u_sdf_atlas_layout"
+  type: CONSTANT_TYPE_USER
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+  value { x: 8.0 y: 4.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_sdf_atlas_scale"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+  value { x: 1.0 y: 1.0 z: 128.0 w: 128.0 }
+}
+fragment_constants {
+  name: "u_lum_bounds_min"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: -32.0
+    y: -4.0
+    z: -32.0
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_lum_bounds_max"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 32.0
+    y: 12.0
+    z: 32.0
+    w: 16.0
+  }
+}
+fragment_constants {
+  name: "u_lum_atlas_layout"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 4.0
+    y: 4.0
+    z: 64.0
+    w: 64.0
+  }
+}
+fragment_constants {
+  name: "u_fog_color"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.78
+    y: 0.84
+    z: 0.92
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "u_fog_vol_params"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.06
+    y: 0.15
+    z: 0.55
+    w: 24.0
+  }
+}
+fragment_constants {
+  name: "u_fog_noise"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.12
+    y: 0.35
+    z: 0.20
+    w: 0.0
+  }
+}
+samplers {
+  name: "tex_albedo"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_orm"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_normal"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_mask"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_gbuffer_depth"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_NEAREST
+  filter_mag: FILTER_MODE_MAG_NEAREST
+}
+samplers {
+  name: "tex_gbuffer_normal"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_NEAREST
+  filter_mag: FILTER_MODE_MAG_NEAREST
+}
+samplers {
+  name: "tex_lit_bg"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_light_probes"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_voxel_rad"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_sdf_baked"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_sdf_dyn"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}

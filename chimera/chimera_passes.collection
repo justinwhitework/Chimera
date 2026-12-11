@@ -1,0 +1,33 @@
+name: "chimera_passes"
+scale_along_z: 0
+embedded_instances {
+  id: "chimera_fullscreen_quad"
+  data: "embedded_components {\n"
+  "  id: \"mesh\"\n"
+  "  type: \"mesh\"\n"
+  "  data: \"material: \\\"/chimera/materials/passes/blit.material\\\"\\n"
+  "vertices: \\\"/chimera/meshes/fullscreen_quad.buffer\\\"\\n"
+  "position_stream: \\\"position\\\"\\n"
+  "\"\n"
+  "}\n"
+  ""
+  position { x: 0.0 y: 0.0 z: 0.0 }
+  rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  scale3 { x: 1.0 y: 1.0 z: 1.0 }
+}
+embedded_instances {
+  id: "chimera_volume_proxy"
+  data: "embedded_components {\n"
+  "  id: \"mesh\"\n"
+  "  type: \"mesh\"\n"
+  "  data: \"material: \\\"/chimera/examples/materials/comp_fog_simple.material\\\"\\n"
+  "vertices: \\\"/chimera/meshes/unit_cube.buffer\\\"\\n"
+  "position_stream: \\\"position\\\"\\n"
+  "normal_stream: \\\"normal\\\"\\n"
+  "\"\n"
+  "}\n"
+  ""
+  position { x: 0.0 y: 0.0 z: 0.0 }
+  rotation { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  scale3 { x: 1.0 y: 1.0 z: 1.0 }
+}

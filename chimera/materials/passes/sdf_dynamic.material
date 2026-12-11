@@ -1,0 +1,91 @@
+name: "sdf_dynamic"
+vertex_program: "/chimera/shaders/passes/fullscreen.vp"
+fragment_program: "/chimera/shaders/passes/sdf_dynamic.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+fragment_constants {
+  name: "u_sdf_meta"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 0.0 z: 64.0 w: -1.0 }
+}
+fragment_constants {
+  name: "u_sdf_bounds_min"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_sdf_bounds_max"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_sdf_atlas_layout"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 1.0 y: 1.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_sdf_atlas_scale"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_lum_bounds_min"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_lum_bounds_max"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_lum_atlas_layout"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_dyn_sdf_params"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 0.25 z: 16.0 w: 0.0 }
+}
+samplers {
+  name: "tex_voxel_rad"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_prev_sdf"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}

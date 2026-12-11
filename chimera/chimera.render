@@ -1,0 +1,81 @@
+script: "/chimera/chimera.render_script"
+render_resources {
+  name: "hiz_downsample"
+  path: "/chimera/materials/passes/hiz_downsample.material"
+}
+render_resources {
+  name: "sdf_dynamic"
+  path: "/chimera/materials/passes/sdf_dynamic.material"
+}
+render_resources {
+  name: "light_probes"
+  path: "/chimera/materials/passes/light_probes.material"
+}
+render_resources {
+  name: "radiance_inject"
+  path: "/chimera/materials/passes/radiance_inject.material"
+}
+render_resources {
+  name: "shadow_reservoir"
+  path: "/chimera/materials/passes/shadow_reservoir.material"
+}
+render_resources {
+  name: "shadow_resolve"
+  path: "/chimera/materials/passes/shadow_resolve.material"
+}
+render_resources {
+  name: "diffuse_gi"
+  path: "/chimera/materials/passes/diffuse_gi.material"
+}
+render_resources {
+  name: "ssr_reservoir"
+  path: "/chimera/materials/passes/ssr_reservoir.material"
+}
+render_resources {
+  name: "reflections"
+  path: "/chimera/materials/passes/reflections.material"
+}
+render_resources {
+  name: "svgf_moments"
+  path: "/chimera/materials/passes/svgf_moments.material"
+}
+render_resources {
+  name: "svgf_reproject"
+  path: "/chimera/materials/passes/svgf_reproject.material"
+}
+render_resources {
+  name: "atrous_denoise"
+  path: "/chimera/materials/passes/atrous_denoise.material"
+}
+render_resources {
+  name: "atrous_filter"
+  path: "/chimera/materials/passes/atrous_filter.material"
+}
+render_resources {
+  name: "deferred_composite"
+  path: "/chimera/materials/passes/deferred_composite.material"
+}
+render_resources {
+  name: "blit"
+  path: "/chimera/materials/passes/blit.material"
+}
+render_resources {
+  name: "fx_bloom_extract"
+  path: "/chimera/materials/passes/fx_bloom_extract.material"
+}
+render_resources {
+  name: "fx_bloom_blur"
+  path: "/chimera/materials/passes/fx_bloom_blur.material"
+}
+render_resources {
+  name: "fx_bloom_composite"
+  path: "/chimera/materials/passes/fx_bloom_composite.material"
+}
+render_resources {
+  name: "fx_tonemap"
+  path: "/chimera/materials/passes/fx_tonemap.material"
+}
+render_resources {
+  name: "debug_visualize"
+  path: "/chimera/debug/debug_visualize.material"
+}

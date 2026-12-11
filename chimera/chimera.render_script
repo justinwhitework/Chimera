@@ -1,0 +1,225 @@
+--- Chimera v2 Graph Executor Render Script.
+-- Frame-0 SDF init, rt_pool, main passes, and named Filter Chains ("denoise", "postfx").
+
+local chimera = require("chimera.chimera")
+local rt_pool = require("chimera.core.rt_pool")
+local frame_context = require("chimera.core.frame_context")
+local graph_mod = require("chimera.core.graph")
+local environment = require("chimera.core.environment")
+
+local pass_gbuffer = require("chimera.passes.pass_gbuffer")
+local pass_hiz = require("chimera.passes.pass_hiz")
+local pass_sdf_dynamic = require("chimera.passes.pass_sdf_dynamic")
+local pass_light_probes = require("chimera.passes.pass_light_probes")
+local pass_shadows = require("chimera.passes.pass_shadows")
+local pass_diffuse_gi = require("chimera.passes.pass_diffuse_gi")
+local pass_reflections = require("chimera.passes.pass_reflections")
+local pass_rt_denoise = require("chimera.passes.pass_rt_denoise")
+local pass_atrous_filter = require("chimera.passes.pass_atrous_filter")
+local pass_composite = require("chimera.passes.pass_composite")
+local pass_transparent = require("chimera.passes.pass_transparent")
+local pass_radiance_inject = require("chimera.passes.pass_radiance_inject")
+local pass_output = require("chimera.passes.pass_output")
+
+local ok_dbg, debug_hook = pcall(require, "chimera.debug.debug_hook")
+
+local MSG_WINDOW_RESIZED = hash("window_resized")
+local MSG_SET_VIEW_PROJECTION = hash("set_view_projection")
+local MSG_USE_CAMERA_PROJECTION = hash("use_camera_projection")
+local MSG_CLEAR_COLOR = hash("clear_color")
+local MSG_SET_DEBUG_VIEW = hash("set_debug_view")
+
+local function register_default_targets(pool)
+    -- Pass 1: 4-MRT G-Buffer + Hardware Depth
+    pool:register("gbuffer", {
+        scale = "FULL",
+        attachments = {
+            [render.BUFFER_COLOR0_BIT] = {
+                format = render.FORMAT_RGBA,
+                min_filter = render.FILTER_LINEAR,
+                mag_filter = render.FILTER_LINEAR,
+                u_wrap = render.WRAP_CLAMP_TO_EDGE,
+                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            },
+            [render.BUFFER_COLOR1_BIT] = {
+                format = render.FORMAT_RGBA16F,
+                min_filter = render.FILTER_NEAREST,
+                mag_filter = render.FILTER_NEAREST,
+                u_wrap = render.WRAP_CLAMP_TO_EDGE,
+                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            },
+            [render.BUFFER_COLOR2_BIT] = {
+                format = render.FORMAT_RGBA,
+                min_filter = render.FILTER_NEAREST,
+                mag_filter = render.FILTER_NEAREST,
+                u_wrap = render.WRAP_CLAMP_TO_EDGE,
+                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            },
+            [render.BUFFER_COLOR3_BIT] = {
+                format = render.FORMAT_RGBA16F,
+                min_filter = render.FILTER_NEAREST,
+                mag_filter = render.FILTER_NEAREST,
+                u_wrap = render.WRAP_CLAMP_TO_EDGE,
+                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            },
+            [render.BUFFER_DEPTH_BIT] = {
+                format = render.FORMAT_DEPTH,
+                flags = render.TEXTURE_BIT,
+                min_filter = render.FILTER_NEAREST,
+                mag_filter = render.FILTER_NEAREST,
+                u_wrap = render.WRAP_CLAMP_TO_EDGE,
+                v_wrap = render.WRAP_CLAMP_TO_EDGE,
+            },
+        },
+    })
+
+    -- Pass 2A: 4-Level Hi-Z Pyramid
+    pool:register("hiz_1", { scale = "HALF", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("hiz_2", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("hiz_3", { scale = "DIV8", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("hiz_4", { scale = "DIV16", format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+
+    -- Pass 2B / 2C / 4C: 3D SDF Cascades, 3D Lightfield, 3D Luminance Volume
+    local dyn_w, dyn_h = environment.get_dynamic_sdf_atlas_size()
+    local lf_w, lf_h = environment.get_lightfield_atlas_size()
+    local lum_w, lum_h = environment.get_luminance_atlas_size()
+    pool:register("sdf_baked", { scale = "FIXED", width = dyn_w, height = dyn_h, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("sdf_dynamic", { scale = "FIXED", width = dyn_w, height = dyn_h, ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("light_probes", { scale = "FIXED", width = lf_w, height = lf_h, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("voxel_rad", { scale = "FIXED", width = lum_w, height = lum_h, ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+
+    -- Pass 3S / 3A / 3B: RT Buffers
+    pool:register("shadow_res", { scale = "QUARTER", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("shadow", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("shadow_denoised", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+
+    pool:register("diffuse", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("diffuse_denoised", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+
+    pool:register("ssr_res", { scale = "FULL", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_NEAREST })
+    pool:register("specular", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("specular_denoised", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+
+    -- Pass 3D: SVGF Moments & Variance (4-MRT)
+    pool:register("svgf_moments", {
+        scale = "QUARTER",
+        ping_pong = true,
+        attachments = {
+            [render.BUFFER_COLOR0_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
+            [render.BUFFER_COLOR1_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
+            [render.BUFFER_COLOR2_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_LINEAR, mag_filter = render.FILTER_LINEAR, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
+            [render.BUFFER_COLOR3_BIT] = { format = render.FORMAT_RGBA16F, min_filter = render.FILTER_NEAREST, mag_filter = render.FILTER_NEAREST, u_wrap = render.WRAP_CLAMP_TO_EDGE, v_wrap = render.WRAP_CLAMP_TO_EDGE },
+        },
+    })
+
+    -- Pass 3C / 4B / 5: Main HDR Lit Ping-Pong + PostFX Scratch + Bloom
+    pool:register("lit", { scale = "FULL", ping_pong = true, format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("bloom_a", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("bloom_b", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+
+    pool:register("scratch_full", { scale = "FULL", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("scratch_half", { scale = "HALF", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+    pool:register("scratch_quarter", { scale = "QUARTER", format = render.FORMAT_RGBA16F, filter = render.FILTER_LINEAR })
+end
+
+local function clear_frame0_targets(pool)
+    local clear_sdf = { [render.BUFFER_COLOR_BIT] = vmath.vector4(64.0, 0.0, 0.0, 1.0) }
+    local clear_zero = { [render.BUFFER_COLOR_BIT] = vmath.vector4(0.0, 0.0, 0.0, 0.0) }
+
+    local function clear_handle(name, clr)
+        local h = pool:get_handle(name)
+        if not h then return end
+        if h.ping_pong then
+            render.set_render_target(h:read())
+            render.clear(clr)
+            render.set_render_target(h:write())
+            render.clear(clr)
+        else
+            render.set_render_target(h:read())
+            render.clear(clr)
+        end
+    end
+
+    clear_handle("sdf_baked", clear_sdf)
+    clear_handle("sdf_dynamic", clear_sdf)
+    clear_handle("voxel_rad", clear_zero)
+    clear_handle("light_probes", clear_zero)
+    clear_handle("shadow_res", clear_zero)
+    clear_handle("ssr_res", clear_zero)
+    clear_handle("svgf_moments", clear_zero)
+    render.set_render_target(render.RENDER_TARGET_DEFAULT)
+end
+
+function init(self)
+    local w = math.max(render.get_window_width(), 1)
+    local h = math.max(render.get_window_height(), 1)
+
+    self.pool = rt_pool.new(w, h)
+    self.ctx = frame_context.new()
+    self.ctx.width = w
+    self.ctx.height = h
+    self.graph = graph_mod.new()
+    self.ctx.graph = self.graph
+    self.initialized_frame0 = false
+
+    register_default_targets(self.pool)
+
+    -- Register built-in Filter Chains:
+    -- 1. "denoise": reusable 3x3 edge-aware A-Trous spatial filter
+    self.graph:define_chain("denoise", { pass_atrous_filter.new() })
+    -- 2. "postfx": empty by default, attached automatically to pass_output
+    self.graph:define_chain("postfx", {})
+
+    -- Register default Main Schedule
+    self.graph:add_pass(pass_gbuffer)
+    self.graph:add_pass(pass_hiz)
+    self.graph:add_pass(pass_sdf_dynamic)
+    self.graph:add_pass(pass_light_probes)
+    self.graph:add_pass(pass_shadows)
+    self.graph:add_pass(pass_diffuse_gi)
+    self.graph:add_pass(pass_reflections)
+    self.graph:add_pass(pass_rt_denoise)
+    self.graph:add_pass(pass_composite)
+    self.graph:add_pass(pass_transparent)
+    self.graph:add_pass(pass_radiance_inject)
+    self.graph:add_pass(pass_output)
+
+    chimera._bind_runtime(self.pool, self.graph, self.ctx)
+end
+
+function update(self, dt)
+    if not self.initialized_frame0 then
+        clear_frame0_targets(self.pool)
+        self.initialized_frame0 = true
+    end
+
+    if ok_dbg and debug_hook then
+        debug_hook.begin_frame(self.ctx)
+    end
+
+    self.ctx:begin_frame(dt, self.pool.width, self.pool.height)
+    self.graph:execute(self.pool, self.ctx)
+    self.ctx:end_frame()
+
+    if ok_dbg and debug_hook then
+        debug_hook.end_frame(self.ctx, chimera)
+    end
+end
+
+function on_message(self, message_id, message)
+    if message_id == MSG_WINDOW_RESIZED then
+        if message.width and message.height and message.width > 0 and message.height > 0 then
+            self.pool:resize(message.width, message.height)
+        end
+    elseif message_id == MSG_SET_VIEW_PROJECTION then
+        self.ctx.manual_view = message.view
+        self.ctx.manual_proj = message.projection
+    elseif message_id == MSG_USE_CAMERA_PROJECTION then
+        self.ctx.manual_view = nil
+        self.ctx.manual_proj = nil
+    elseif message_id == MSG_CLEAR_COLOR then
+        self.clear_color = message.color
+    elseif message_id == MSG_SET_DEBUG_VIEW then
+        chimera.set_debug_view(message.mode or 0, message.cascade, message.chain_rt)
+    end
+end

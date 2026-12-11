@@ -1,0 +1,23 @@
+name: "fx_bloom_composite"
+vertex_program: "/chimera/shaders/passes/fullscreen.vp"
+fragment_program: "/chimera/shaders/examples/fx_bloom_composite.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+fragment_constants {
+  name: "u_bloom_comp"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.65 y: 0.0 z: 0.0 w: 0.0 }
+}
+samplers {
+  name: "tex_scene"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_bloom"
+  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
+  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}

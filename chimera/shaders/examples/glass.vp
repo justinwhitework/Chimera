@@ -1,0 +1,32 @@
+#version 140
+
+in vec4 position;
+in vec3 normal;
+in vec2 texcoord0;
+
+uniform vs_uniforms {
+    mat4 mtx_world;
+    mat4 mtx_view;
+    mat4 mtx_proj;
+};
+
+out vec3 v_world_pos;
+out vec3 v_world_normal;
+out vec2 v_uv;
+
+void main() {
+    vec4 world_p = mtx_world * vec4(position.xyz, 1.0);
+
+    vec3 sx2 = vec3(
+        dot(mtx_world[0].xyz, mtx_world[0].xyz),
+        dot(mtx_world[1].xyz, mtx_world[1].xyz),
+        dot(mtx_world[2].xyz, mtx_world[2].xyz)
+    );
+    vec3 inv_sx2 = 1.0 / max(sx2, vec3(1e-6));
+
+    v_world_pos = world_p.xyz;
+    v_world_normal = normalize(mat3(mtx_world) * (normal * inv_sx2));
+    v_uv = texcoord0;
+
+    gl_Position = mtx_proj * (mtx_view * world_p);
+}

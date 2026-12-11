@@ -1,0 +1,33 @@
+#version 140
+
+in vec4 position;
+
+uniform vs_uniforms {
+    mat4 mtx_worldviewproj;
+    mat4 mtx_world;
+};
+
+out vec3 var_world_pos;
+out vec3 var_box_min;
+out vec3 var_box_max;
+out vec3 var_box_center;
+out vec3 var_box_half;
+
+void main() {
+    vec4 local_pos = vec4(position.xyz, 1.0);
+    vec4 world_pos = mtx_world * local_pos;
+    var_world_pos = world_pos.xyz;
+
+    // Extract bounding box center and half-extents from mtx_world columns
+    // (unit_cube.buffer spans [-0.5, 0.5] along each local axis)
+    vec3 center = mtx_world[3].xyz;
+    vec3 half_ext = 0.5 * (abs(mtx_world[0].xyz) + abs(mtx_world[1].xyz) + abs(mtx_world[2].xyz));
+    half_ext = max(half_ext, vec3(0.001));
+
+    var_box_center = center;
+    var_box_half = half_ext;
+    var_box_min = center - half_ext;
+    var_box_max = center + half_ext;
+
+    gl_Position = mtx_worldviewproj * local_pos;
+}

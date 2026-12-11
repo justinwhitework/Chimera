@@ -1,0 +1,12 @@
+[project]
+title = Chimera
+version = 2.0.0
+
+[library]
+include_dirs = chimera
+
+[bootstrap]
+render = /chimera/chimera.renderc
+
+[script]
+shared_state = 1

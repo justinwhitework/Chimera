@@ -1,0 +1,51 @@
+#version 140
+
+in vec4 position;
+in vec3 normal;
+in vec2 texcoord0;
+
+uniform gbuffer_vs_ubo {
+    mat4 mtx_worldviewproj;
+    mat4 mtx_world;
+    mat4 mtx_worldview;
+    mat4 u_vs_prev_view_proj;
+    mat4 u_vs_prev_world;
+    vec4 u_vs_motion_params; // x = use_prev_world (0/1)
+};
+
+out vec3 var_world_pos;
+out vec3 var_world_normal;
+out float var_view_z;
+out vec2 var_texcoord0;
+out vec4 var_curr_clip;
+out vec4 var_prev_clip;
+
+void main() {
+    vec4 local_pos = vec4(position.xyz, 1.0);
+    vec4 world_pos = mtx_world * local_pos;
+    vec4 view_pos = mtx_worldview * local_pos;
+    vec4 clip_pos = mtx_worldviewproj * local_pos;
+
+    // Adjugate transpose of mat3(mtx_world) handles non-uniform scaling without determinant division
+    mat3 m = mat3(mtx_world);
+    mat3 adj_t = mat3(
+        cross(m[1], m[2]),
+        cross(m[2], m[0]),
+        cross(m[0], m[1])
+    );
+    vec3 wn = adj_t * normal;
+    float wn_len = length(wn);
+    var_world_normal = (wn_len > 1e-6) ? (wn / wn_len) : vec3(0.0, 1.0, 0.0);
+
+    var_world_pos = world_pos.xyz;
+    var_view_z = -view_pos.z;
+    var_texcoord0 = texcoord0;
+    var_curr_clip = clip_pos;
+
+    vec4 prev_world_pos = (u_vs_motion_params.x > 0.5)
+        ? (u_vs_prev_world * local_pos)
+        : world_pos;
+    var_prev_clip = u_vs_prev_view_proj * prev_world_pos;
+
+    gl_Position = clip_pos;
+}

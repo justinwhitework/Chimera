@@ -1,0 +1,79 @@
+name: "pbr_basic"
+tags: "model"
+vertex_program: "/chimera/shaders/passes/gbuffer_3d.vp"
+fragment_program: "/chimera/shaders/passes/gbuffer.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "mtx_worldviewproj"
+  type: CONSTANT_TYPE_WORLDVIEWPROJ
+}
+vertex_constants {
+  name: "mtx_world"
+  type: CONSTANT_TYPE_WORLD
+}
+vertex_constants {
+  name: "mtx_worldview"
+  type: CONSTANT_TYPE_WORLDVIEW
+}
+vertex_constants {
+  name: "u_vs_prev_view_proj"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
+}
+vertex_constants {
+  name: "u_vs_prev_world"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 0.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 1.0 z: 0.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 1.0 w: 0.0 }
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+vertex_constants {
+  name: "u_vs_motion_params"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_albedo_tint"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 1.0 z: 1.0 w: 1.0 }
+}
+fragment_constants {
+  name: "u_pbr_params"
+  type: CONSTANT_TYPE_USER
+  value { x: 1.0 y: 0.45 z: 0.0 w: 0.0 }
+}
+fragment_constants {
+  name: "u_gbuffer_flags"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.0 z: 0.0 w: 0.1 }
+}
+fragment_constants {
+  name: "u_proc_normal_params"
+  type: CONSTANT_TYPE_USER
+  value { x: 0.0 y: 0.001953125 z: 0.0 w: 0.0 }
+}
+samplers {
+  name: "tex_albedo"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_orm"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
+samplers {
+  name: "tex_normal"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
