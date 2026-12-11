@@ -68,6 +68,11 @@ for c = 1, 4 do
     h1_cascade_shifts[c] = vmath.vector4(0, 0, 0, 0)
 end
 local h1_baked_origin = vmath.vector4(-48.0, -4.5, -16.0, 0.5)
+local h1_baked_cfg = {
+    width = 2048,
+    height = 1024,
+    predicate = "baked_sdf_init",
+}
 local h1_lightfield_origins = h1_prev_cascade_origins
 local h1_rad_origins = h1_prev_cascade_origins
 
@@ -151,6 +156,29 @@ function M.configure_baked_sdf(origin_xyz, voxel_size)
     if voxel_size then
         h1_baked_origin.w = voxel_size
     end
+end
+
+function M.set_baked_sdf(opts)
+    opts = opts or {}
+    M.configure_baked_sdf(opts.origin, opts.voxel_size)
+    if opts.width and opts.width > 0 then
+        h1_baked_cfg.width = math.floor(opts.width)
+    end
+    if opts.height and opts.height > 0 then
+        h1_baked_cfg.height = math.floor(opts.height)
+    end
+    if opts.predicate and opts.predicate ~= "" then
+        h1_baked_cfg.predicate = opts.predicate
+    end
+    return h1_baked_cfg
+end
+
+function M.get_baked_sdf_config()
+    return h1_baked_cfg
+end
+
+function M.get_baked_sdf_atlas_size()
+    return h1_baked_cfg.width, h1_baked_cfg.height
 end
 
 function M.configure_sdf(cfg)

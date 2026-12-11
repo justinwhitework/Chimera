@@ -243,6 +243,30 @@ M.clear_lights = lights.clear
 M.reset_lights = lights.reset
 
 M.configure_baked_sdf = environment.configure_baked_sdf
+
+function M.set_baked_sdf(opts)
+    local cfg = environment.set_baked_sdf(opts)
+    enqueue_or_run(function(pool, _, ctx)
+        local handle = pool:get_handle("sdf_baked")
+        if handle and (handle.w ~= cfg.width or handle.h ~= cfg.height) then
+            pool:register("sdf_baked", {
+                scale = "FIXED",
+                width = cfg.width,
+                height = cfg.height,
+                format = handle.spec.format,
+                filter = handle.spec.filter,
+            })
+        end
+        ctx.baked_sdf_uploaded = false
+    end)
+    return cfg
+end
+
+function M.upload_baked_sdf()
+    enqueue_or_run(function(_, _, ctx)
+        ctx.baked_sdf_uploaded = false
+    end)
+end
 M.set_sky = environment.set_sky
 M.set_ambient = environment.set_ambient
 M.set_exposure = environment.set_exposure

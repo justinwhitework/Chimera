@@ -20,6 +20,7 @@ function M.new()
         cut_flag = true,
         voxel_slice = 0,
         voxel_full_rebuild = true,
+        baked_sdf_uploaded = false,
 
         view = vmath.matrix4(),
         proj = vmath.matrix4(),
@@ -42,6 +43,7 @@ function M.new()
             transparent_forward = render.predicate({ "transparent_forward" }),
             transparent_volume = render.predicate({ "transparent_volume" }),
             fullscreen_quad = render.predicate({ "chimera_fullscreen_quad" }),
+            baked_sdf_init = render.predicate({ "baked_sdf_init" }),
             gui = render.predicate({ "gui" }),
             text = render.predicate({ "text" }),
         },

@@ -352,7 +352,20 @@ local aid = chimera.add_area_box_light({
 })
 assert_true(aid ~= nil, "Area Box light added")
 assert_true(chimera.update_area_box_light(aid, { intensity = 4.2 }), "Area Box light updated")
-chimera.configure_baked_sdf({ -48.0, -4.5, -16.0 }, 0.5)
+local bw, bh = rs_self.pool:get_size("sdf_baked")
+assert_eq(bw, 2048, "sdf_baked default width is 2048")
+assert_eq(bh, 1024, "sdf_baked default height is 1024")
+chimera.set_baked_sdf({ origin = { -48.0, -4.5, -16.0 }, voxel_size = 0.5 })
+chimera.upload_baked_sdf()
+reset_frame_counters()
+rs_env.update(rs_self, 0.016)
+local baked_draw_seen = false
+for _, d in ipairs(mock_state.draws) do
+    if d.tags and d.tags[1] == "baked_sdf_init" then
+        baked_draw_seen = true
+    end
+end
+assert_true(baked_draw_seen, "baked_sdf_init predicate drawn into sdf_baked")
 chimera.set_sky({ zenith = vmath.vector3(0.1, 0.2, 0.5) })
 chimera.set_exposure(1.25)
 

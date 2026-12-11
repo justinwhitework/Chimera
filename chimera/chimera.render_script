@@ -81,10 +81,11 @@ local function register_default_targets(pool)
     pool:register("hiz_4", { scale = "DIV16", format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_NEAREST })
 
     -- Pass 2B / 2C / 4C: 3D SDF Cascades, 3D Lightfield, 3D Luminance Volume
+    local baked_w, baked_h = environment.get_baked_sdf_atlas_size()
     local dyn_w, dyn_h = environment.get_dynamic_sdf_atlas_size()
     local lf_w, lf_h = environment.get_lightfield_atlas_size()
     local lum_w, lum_h = environment.get_luminance_atlas_size()
-    pool:register("sdf_baked", { scale = "FIXED", width = dyn_w, height = dyn_h, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
+    pool:register("sdf_baked", { scale = "FIXED", width = baked_w, height = baked_h, format = gfx.FORMAT_RGBA, filter = gfx.FILTER_LINEAR })
     pool:register("sdf_dynamic", { scale = "FIXED", width = dyn_w, height = dyn_h, ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
     pool:register("light_probes", { scale = "FIXED", width = lf_w, height = lf_h, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
     pool:register("voxel_rad", { scale = "FIXED", width = lum_w, height = lum_h, ping_pong = true, format = gfx.FORMAT_RGBA16F, filter = gfx.FILTER_LINEAR })
@@ -124,7 +125,7 @@ local function register_default_targets(pool)
 end
 
 local function clear_frame0_targets(pool)
-    local clear_sdf = { [gfx.BUFFER_COLOR_BIT] = vmath.vector4(64.0, 0.0, 0.0, 1.0) }
+    local clear_sdf = { [gfx.BUFFER_COLOR_BIT] = vmath.vector4(0.0, 0.0, 0.0, 24.0) }
     local clear_zero = { [gfx.BUFFER_COLOR_BIT] = vmath.vector4(0.0, 0.0, 0.0, 0.0) }
 
     local function clear_handle(name, clr)
@@ -141,7 +142,7 @@ local function clear_frame0_targets(pool)
         end
     end
 
-    clear_handle("sdf_baked", clear_sdf)
+    clear_handle("sdf_baked", clear_zero)
     clear_handle("sdf_dynamic", clear_sdf)
     clear_handle("voxel_rad", clear_zero)
     clear_handle("light_probes", clear_zero)
@@ -189,10 +190,40 @@ function init(self)
     print("[Chimera] v" .. chimera.VERSION .. " initialized (profile: " .. tostring(chimera.get_profile()) .. ")")
 end
 
+local function upload_baked_sdf(pool, ctx)
+    local cfg = environment.get_baked_sdf_config()
+    local rt = pool:get_rt("sdf_baked")
+    local w, h = pool:get_size("sdf_baked")
+    local pred = ctx.predicates.baked_sdf_init
+    if cfg.predicate and cfg.predicate ~= "baked_sdf_init" then
+        ctx.predicates._custom_baked = ctx.predicates._custom_baked or {}
+        if not ctx.predicates._custom_baked[cfg.predicate] then
+            ctx.predicates._custom_baked[cfg.predicate] = render.predicate({ cfg.predicate })
+        end
+        pred = ctx.predicates._custom_baked[cfg.predicate]
+    end
+
+    render.disable_state(gfx.STATE_DEPTH_TEST)
+    render.disable_state(gfx.STATE_CULL_FACE)
+    render.disable_state(gfx.STATE_BLEND)
+    render.set_depth_mask(false)
+    render.set_view(ctx:get_identity())
+    render.set_projection(ctx:get_identity())
+    render.set_render_target(rt)
+    render.set_viewport(0, 0, w, h)
+    render.draw(pred)
+    render.set_render_target(render.RENDER_TARGET_DEFAULT)
+    ctx.baked_sdf_uploaded = true
+end
+
 function update(self, dt)
     if not self.initialized_frame0 then
         clear_frame0_targets(self.pool)
         self.initialized_frame0 = true
+    end
+
+    if not self.ctx.baked_sdf_uploaded then
+        upload_baked_sdf(self.pool, self.ctx)
     end
 
     if ok_dbg and debug_hook then

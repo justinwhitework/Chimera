@@ -128,8 +128,13 @@ Returns the resolved SDF & Lightfield configuration table.
 ### `chimera.set_luminance_enabled(enabled)`
 Toggles `u_sdf_meta.y` (`0` = 3D Lightfield standard fallback, `1` = 3D luminance volume + Lightfield blend).
 
-### `chimera.configure_baked_sdf(origin, voxel_size)`
-Sets the world origin `{ x, y, z }` (or `vmath.vector3`) and voxel size (default `0.5` m) for the `2048×1024` static baked SDF (`256×32×256` with inverted alpha `255 - d_byte`).
+### `chimera.set_baked_sdf(opts)` / `chimera.configure_baked_sdf(origin, voxel_size)`
+Configures the static baked SDF (`sdf_baked`, default `2048×1024` `RGBA8` covering `256×32×256` slices with inverted alpha `255 - d_byte`) and schedules an upload on the next frame:
+- `opts`: `{ origin = { x, y, z }, voxel_size = 0.5, width = 2048, height = 1024, predicate = "baked_sdf_init" }`
+- Place a fullscreen quad model in your scene with `/chimera/examples/materials/baked_sdf_source.material` (tag `"baked_sdf_init"`) pointing `tex0` at your baked SDF PNG.
+
+### `chimera.upload_baked_sdf()`
+Forces `sdf_baked` to re-upload from the `"baked_sdf_init"` predicate on the next frame (useful after switching scenes/levels).
 
 ---
 
