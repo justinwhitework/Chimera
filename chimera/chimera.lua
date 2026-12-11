@@ -8,7 +8,9 @@ local denoise_profiles = require("chimera.core.denoise_profiles")
 
 local ok_dbg, debug_hook = pcall(require, "chimera.debug.debug_hook")
 
-local M = {}
+local M = {
+    VERSION = "2.0.1",
+}
 
 local runtime = {
     pool = nil,

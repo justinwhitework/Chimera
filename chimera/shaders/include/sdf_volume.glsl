@@ -63,9 +63,12 @@ float sample_scene_sdf(sampler2D tex_baked, sampler2D tex_dyn, vec3 world_pos) {
     for (int i = 0; i < CHIMERA_MAX_SDF_CASCADES; i++) {
         if (i >= count) break;
         if (cascade_in_bounds(i, world_pos)) {
-            float d_curr = (i == dyn_idx)
-                ? sample_cascade_trilinear(tex_dyn, i, world_pos).r
-                : sample_cascade_trilinear(tex_baked, i, world_pos).r;
+            float d_curr;
+            if (i == dyn_idx) {
+                d_curr = sample_cascade_trilinear(tex_dyn, i, world_pos).r;
+            } else {
+                d_curr = sample_cascade_trilinear(tex_baked, i, world_pos).r;
+            }
 
             // Smoothly blend across cascade outer border (0.5 * voxel_size) with next coarser cascade
             float vs = max(u_sdf_bounds_min[i].w, 0.01);
@@ -75,9 +78,12 @@ float sample_scene_sdf(sampler2D tex_baked, sampler2D tex_dyn, vec3 world_pos) {
 
             int next_i = min(i + 1, CHIMERA_MAX_SDF_CASCADES - 1);
             if (min_edge < band && (i + 1) < count && cascade_in_bounds(next_i, world_pos)) {
-                float d_next = (next_i == dyn_idx)
-                    ? sample_cascade_trilinear(tex_dyn, next_i, world_pos).r
-                    : sample_cascade_trilinear(tex_baked, next_i, world_pos).r;
+                float d_next;
+                if (next_i == dyn_idx) {
+                    d_next = sample_cascade_trilinear(tex_dyn, next_i, world_pos).r;
+                } else {
+                    d_next = sample_cascade_trilinear(tex_baked, next_i, world_pos).r;
+                }
                 float w = clamp(min_edge / band, 0.0, 1.0);
                 d_curr = mix(d_next, d_curr, w);
             }
@@ -132,7 +138,7 @@ float trace_sdf_cone_shadow(sampler2D tex_baked, sampler2D tex_dyn, vec3 ro, vec
     float limit = min(max_dist, max(u_sdf_meta.z, 1.0));
     float oob_thresh = u_sdf_meta.z * 0.99;
     float k = 1.0 / max(cone_tan * 2.0, 0.08);
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         if (i >= max_steps || t > limit) break;
         vec3 p = ro + rd * t;
         float d = sample_scene_sdf(tex_baked, tex_dyn, p);

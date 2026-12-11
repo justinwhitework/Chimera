@@ -43,7 +43,7 @@ float trace_hiz_shadow(vec3 ro_world, vec3 rd_world, int hiz_steps, float step_s
 
     float t = step_size;
     float ss_max = min(max_dist, 16.0);
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         if (i >= hiz_steps || t > ss_max) break;
         vec3 p_view = ro_view + rd_view * t;
         if (p_view.z >= -u_screen_params.z) break;
@@ -97,8 +97,8 @@ void main() {
     float NdotL = dot(N, L_sun);
 
     int ray_count = clamp(int(u_rt_budget.x + 0.5), 1, 4);
-    int hiz_steps = clamp(int(u_rt_budget.y + 0.5), 1, 32);
-    int sdf_steps = clamp(int(u_rt_budget.z + 0.5), 1, 32);
+    int hiz_steps = clamp(int(u_rt_budget.y + 0.5), 1, 16);
+    int sdf_steps = clamp(int(u_rt_budget.z + 0.5), 1, 16);
     float temporal_max_M = max(u_rt_budget.w, 1.0);
 
     float max_dist = max(u_shadow_params.x, 1.0);

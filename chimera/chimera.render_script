@@ -185,6 +185,7 @@ function init(self)
     self.graph:add_pass(pass_output)
 
     chimera._bind_runtime(self.pool, self.graph, self.ctx)
+    print("[Chimera] v" .. chimera.VERSION .. " initialized (profile: " .. tostring(chimera.get_profile()) .. ")")
 end
 
 function update(self, dt)
