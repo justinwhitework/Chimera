@@ -78,7 +78,7 @@ void main() {
         return;
     }
 
-    int steps = int(clamp(u_fog_vol_params.w + 0.5, 4.0, 64.0));
+    int steps = int(clamp(u_fog_vol_params.w + 0.5, 4.0, 24.0));
     float dt = march_len / float(steps);
     float jitter = fract(ign(gl_FragCoord.xy) + u_frame_params.x * 0.61803398875);
 
@@ -101,7 +101,7 @@ void main() {
     vec3 accum_radiance = vec3(0.0);
     float transmittance = 1.0;
 
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < 24; i++) {
         if (i >= steps || transmittance < 0.01) break;
 
         float t = t_min + (float(i) + jitter) * dt;
@@ -114,8 +114,9 @@ void main() {
         if (edge_fade <= 0.001) continue;
 
         // Carve/modulate around SDF geometry when inside SDF cascade bounds
+        bool in_sdf = scene_sdf_in_outer_bounds(p);
         float sdf_fade = 1.0;
-        if (scene_sdf_in_outer_bounds(p)) {
+        if (in_sdf) {
             float d_sdf = sample_scene_sdf(tex_sdf_baked, tex_sdf_dyn, p);
             sdf_fade = smoothstep(-0.05, 0.35, d_sdf);
             if (sdf_fade <= 0.001) continue;
@@ -138,12 +139,16 @@ void main() {
         // Volumetric irradiance: 3D Luminance SDF with automatic 3D Lightfield fallback
         vec3 lum_irr = sample_luminance_sdf(tex_voxel_rad, tex_light_probes, p).rgb;
 
-        // Sun in-scattering with Henyey-Greenstein phase + SDF cone shadow
+        // Sun in-scattering with Henyey-Greenstein phase + 2-tap directional SDF shadow probe
         vec3 direct_sun = vec3(0.0);
         if (has_sun) {
             float sun_vis = 1.0;
-            if (scene_sdf_in_outer_bounds(p)) {
-                sun_vis = trace_sdf_cone_shadow(tex_sdf_baked, tex_sdf_dyn, p, L_sun, 0.2, 24.0, 6, max(u_sun_dir.w, 0.04));
+            if (in_sdf) {
+                float d1 = sample_scene_sdf(tex_sdf_baked, tex_sdf_dyn, p + L_sun * 1.5);
+                float d2 = sample_scene_sdf(tex_sdf_baked, tex_sdf_dyn, p + L_sun * 4.5);
+                float vis1 = smoothstep(0.0, 0.55, d1);
+                float vis2 = smoothstep(0.0, 1.35, d2);
+                sun_vis = min(vis1, vis2);
             }
             direct_sun = sun_rad * sun_vis;
         }
