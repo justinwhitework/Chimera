@@ -13,7 +13,7 @@ local M = {
     halftone = {
         cell_px = 6.5,
         thresh = 0.72,
-        strength = 0.52,
+        strength = 0.25,
     },
 }
 

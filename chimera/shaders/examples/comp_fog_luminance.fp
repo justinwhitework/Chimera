@@ -15,19 +15,9 @@ in vec3 var_box_half;
 
 out vec4 out_color;
 
-// 0..3: Material texture slots
-uniform sampler2D tex_albedo;
-uniform sampler2D tex_orm;
-uniform sampler2D tex_normal;
-uniform sampler2D tex_mask;
-
-// 4..10: Pass 4B pipeline buffer slots
+// Volumetric Pass 4B (2B) pipeline buffer slots on units 0..2
 uniform sampler2D tex_gbuffer_depth;
-uniform sampler2D tex_gbuffer_normal;
-uniform sampler2D tex_lit_bg;
-uniform sampler2D tex_light_probes;
 uniform sampler2D tex_voxel_rad;
-uniform sampler2D tex_sdf_baked;
 uniform sampler2D tex_sdf_dyn;
 
 uniform chimera_camera_ubo {

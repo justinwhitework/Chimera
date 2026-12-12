@@ -133,9 +133,8 @@ void main() {
 
     float ao = clamp(baked_ao * diff_ao.a, 0.0, 1.0);
     vec3 kD_env = (vec3(1.0) - F_env) * (1.0 - metallic);
-    vec3 sky_amb = mix(u_sky_horizon.rgb, u_sky_zenith.rgb, 0.4) * (u_ambient_color.a * 0.05)
-                 + u_ambient_color.rgb * (u_ambient_color.a * 0.08);
-    vec3 indirect_diff = (gi_hdr * CHIMERA_INV_PI + sky_amb) * albedo * kD_env * ao;
+    vec3 hemi_sky = mix(u_sky_horizon.rgb * 0.45, u_sky_zenith.rgb, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+    vec3 indirect_diff = (gi_hdr + hemi_sky * u_ambient_color.a + u_ambient_color.rgb * (u_ambient_color.a * 0.10)) * albedo * kD_env * ao;
     vec3 emissive_col = albedo * emissive;
 
     // Direct Directional, Point & Spot lights

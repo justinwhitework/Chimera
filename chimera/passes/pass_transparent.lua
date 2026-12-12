@@ -66,13 +66,21 @@ function M.execute(self, pool, ctx)
     render.set_blend_func(gfx.BLEND_SRC_ALPHA, gfx.BLEND_ONE_MINUS_SRC_ALPHA)
     render.draw(ctx.predicates.transparent_forward, { constants = ctx.pass_constants })
 
-    -- 2B. Volumetric Proxy Composite Materials (Simple Fog, Luminance Fog) — renders cleanly inside volume
+    for u = 4, 10 do
+        render.disable_texture(u)
+    end
+
+    -- 2B. Volumetric Proxy Composite Materials (Simple Fog, Luminance Fog) — bind buffers on units 0..3
     render.disable_state(gfx.STATE_DEPTH_TEST)
     render.set_cull_face(gfx.FACE_FRONT)
     render.set_blend_func(gfx.BLEND_ONE, gfx.BLEND_ONE_MINUS_SRC_ALPHA)
+    render.enable_texture(0, gbuffer_rt, gfx.BUFFER_DEPTH_BIT)
+    render.enable_texture(1, pool:get_rt("voxel_rad"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(2, pool:get_rt("sdf_dynamic"), gfx.BUFFER_COLOR0_BIT)
+    render.enable_texture(3, pool:get_rt("light_probes"), gfx.BUFFER_COLOR0_BIT)
     render.draw(ctx.predicates.transparent_volume, { constants = ctx.pass_constants })
 
-    for u = 4, 10 do
+    for u = 0, 3 do
         render.disable_texture(u)
     end
     render.disable_state(gfx.STATE_BLEND)

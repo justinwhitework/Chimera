@@ -88,34 +88,6 @@ fragment_constants {
   value { x: 0.12 y: 0.35 z: 0.20 w: 0.0 }
 }
 samplers {
-  name: "tex_albedo"
-  wrap_u: WRAP_MODE_REPEAT
-  wrap_v: WRAP_MODE_REPEAT
-  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_orm"
-  wrap_u: WRAP_MODE_REPEAT
-  wrap_v: WRAP_MODE_REPEAT
-  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_normal"
-  wrap_u: WRAP_MODE_REPEAT
-  wrap_v: WRAP_MODE_REPEAT
-  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_mask"
-  wrap_u: WRAP_MODE_REPEAT
-  wrap_v: WRAP_MODE_REPEAT
-  filter_min: FILTER_MODE_MIN_LINEAR_MIPMAP_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
   name: "tex_gbuffer_depth"
   wrap_u: WRAP_MODE_CLAMP_TO_EDGE
   wrap_v: WRAP_MODE_CLAMP_TO_EDGE
@@ -123,35 +95,7 @@ samplers {
   filter_mag: FILTER_MODE_MAG_NEAREST
 }
 samplers {
-  name: "tex_gbuffer_normal"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_NEAREST
-  filter_mag: FILTER_MODE_MAG_NEAREST
-}
-samplers {
-  name: "tex_lit_bg"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_light_probes"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
   name: "tex_voxel_rad"
-  wrap_u: WRAP_MODE_CLAMP_TO_EDGE
-  wrap_v: WRAP_MODE_CLAMP_TO_EDGE
-  filter_min: FILTER_MODE_MIN_LINEAR
-  filter_mag: FILTER_MODE_MAG_LINEAR
-}
-samplers {
-  name: "tex_sdf_baked"
   wrap_u: WRAP_MODE_CLAMP_TO_EDGE
   wrap_v: WRAP_MODE_CLAMP_TO_EDGE
   filter_min: FILTER_MODE_MIN_LINEAR
