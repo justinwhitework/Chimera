@@ -182,7 +182,7 @@ function M.execute(self, pool, ctx)
         atrous_slot = run_svgf_signal(self, "diffuse", "diffuse_denoised", active_svgf, 1.0, 2, atrous_slot, dprof.diffuse or {}, pool, ctx)
     end
     if prof and prof.reflections and prof.reflections.enabled then
-        run_svgf_signal(self, "specular", "specular_denoised", active_svgf, 2.0, 3, atrous_slot, dprof.specular or {}, pool, ctx)
+        run_svgf_signal(self, "specular_denoised", "specular_denoised", active_svgf, 2.0, 3, atrous_slot, dprof.specular or {}, pool, ctx)
     end
 end
 

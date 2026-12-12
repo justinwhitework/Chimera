@@ -26,7 +26,7 @@ local PRESETS = {
         svgf = { alpha_min = 0.10, depth_thresh = 0.05, norm_thresh = 0.92, relax_boost = 0.02 },
         shadows = { phi_color = 2.8, depth_sigma = 0.70, norm_pow = 64.0, var_phi = 1.8, stage2_mode = 2.0, atrous_steps = { 1, 2, 4 } },
         diffuse = { phi_color = 5.5, depth_sigma = 0.90, norm_pow = 20.0, var_phi = 1.8, stage2_mode = 1.0, atrous_steps = { 1, 2, 4, 8 } },
-        specular = { phi_color = 1.4, depth_sigma = 0.45, norm_pow = 48.0, var_phi = 1.4, stage2_mode = 1.0, atrous_steps = { 1, 2 } },
+        specular = { phi_color = 1.4, depth_sigma = 0.45, norm_pow = 48.0, var_phi = 1.4, stage2_mode = 1.0, atrous_steps = {} },
     },
 }
 
