@@ -1,4 +1,4 @@
---- Chimera v2 Public API Facade.
+--- Chimera Public API Facade.
 -- @module chimera.chimera
 
 local profiles = require("chimera.core.profiles")
@@ -9,7 +9,7 @@ local denoise_profiles = require("chimera.core.denoise_profiles")
 local ok_dbg, debug_hook = pcall(require, "chimera.debug.debug_hook")
 
 local M = {
-    VERSION = "2.1.0",
+    VERSION = "2.1.14",
 }
 
 local runtime = {
