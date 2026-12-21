@@ -311,19 +311,6 @@ function M.set_debug_view(mode, cascade_idx, chain_rt_name)
     end
 end
 
-function M.start_debug_server(port)
-    if ok_dbg and debug_hook then
-        return debug_hook.start_server(port or 8001, M)
-    end
-    return false, "chimera/debug/ stripped or unavailable"
-end
-
-function M.stop_debug_server()
-    if ok_dbg and debug_hook then
-        debug_hook.stop_server()
-    end
-end
-
 function M.notify_camera_cut()
     if runtime.ctx then
         runtime.ctx.cut_flag = true

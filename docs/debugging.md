@@ -1,4 +1,8 @@
-# Chimera v2 — Debugging, Buffer Inspector & Stripping Guide
+# Chimera — Debugging, Hooks & Stripping Guide
+
+Chimera provides lightweight in-viewport buffer visualization and strippable debug hooks (`chimera/debug/debug_hook.lua`) so host projects can wire up their own inspector UI or external tooling without bundling an HTTP server in the library.
+
+---
 
 ## 1. Real-Time Buffer Visualization (`chimera.set_debug_view`)
 
@@ -17,22 +21,19 @@ Switch views at runtime via `chimera.set_debug_view(mode, cascade_idx, chain_rt_
 
 ---
 
-## 2. Opt-In HTTP Buffer Inspector (`:8001/buffers`)
+## 2. Debug Hook & Stats API (`chimera/debug/debug_hook.lua`)
 
-Start the non-blocking LuaSocket inspector during development:
+`chimera.render_script` calls the following hooks on each frame when `chimera/debug/debug_hook.lua` is present:
 
-```lua
-chimera.start_debug_server(8001)
-```
+- `debug_hook.begin_frame(ctx)` — applies active `mode`, `cascade`, and `chain_rt` to the frame context.
+- `debug_hook.end_frame(ctx)` — records `last_frame_ms`.
+- `debug_hook.set_debug_view(mode, cascade_idx, chain_rt_name)` — updates the active debug view state.
+- `debug_hook.get_state()` — returns `{ mode, cascade, chain_rt, last_frame_ms }`.
 
-Open `http://127.0.0.1:8001/buffers` in any browser to:
-- Switch scalability profiles (`fast`, `balanced`, `quality`, `ultra`) live.
-- Select any debug visualization mode (`0..15`) and SDF cascade (`0..7`).
-- Toggle dynamic luminance vs. 3D Lightfield fallback.
-- Inspect the live `"main"` schedule, pass enable states, active materials, and Filter Chains (`"denoise"`, `"postfx"`).
+Use `chimera.get_stats()`, `chimera.get_schedule()`, and `chimera.get_chain(name)` from your own GUI, console, or external tooling to inspect live pipeline state.
 
 ---
 
 ## 3. Stripping `chimera/debug/` for Shipping Builds
 
-`chimera/debug/` is loaded lazily via `pcall(require, "chimera.debug.debug_hook")`. Deleting the `chimera/debug/` folder (or excluding it in Defold bundle excludes) removes the HTTP server and debug hook completely with zero runtime errors in `chimera.render_script`.
+`chimera/debug/` is loaded lazily via `pcall(require, "chimera.debug.debug_hook")`. Deleting the `chimera/debug/` folder (or excluding it in Defold bundle excludes) removes the debug hooks and visualization shader cleanly with zero runtime errors in `chimera.render_script`.

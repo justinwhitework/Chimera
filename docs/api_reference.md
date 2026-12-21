@@ -205,8 +205,5 @@ Invalidates temporal SVGF/ReSTIR history and forces a full 4-cascade clipmap reb
 ### `chimera.set_debug_view(mode, cascade_idx, chain_rt_name)`
 Switches debug visualization (`0` = Final, `1..15` = buffer/SDF/Lightfield views). `cascade_idx` (`0..7`) selects which SDF cascade mode `12` raycasts.
 
-### `chimera.start_debug_server(port)` / `chimera.stop_debug_server()`
-Starts or stops the opt-in LuaSocket HTTP buffer inspector (default port `8001`, route `/buffers`). No-op if `chimera/debug/` has been stripped.
-
 ### `chimera.get_stats()`
 Returns `{ frame_index, profile, width, height, pass_count, active_passes, light_counts, area_lights, sdf_cascades, luminance_enabled }`.

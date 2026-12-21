@@ -20,7 +20,7 @@ It pairs a 4-MRT G-Buffer, ReSTIR screen-space raytracing (shadows & reflections
   - Upload a static `2048×1024` `RGBA8` baked SDF (`RGB` albedo, inverted `A` distance) with `chimera.set_baked_sdf(...)` and `chimera.upload_baked_sdf()`, or configure custom cascades with `chimera.configure_sdf(...)`.
   - Dynamic G-Buffer depth merges into the `1024×1024` 4-cascade clipmap automatically; when luminance injection is disabled, the 3D Lightfield (`light_probes`) acts as the fallback.
 - **Unified Lighting**: Up to 16 Point lights, 8 Spot lights, 4 Area Box lights, and a Directional sun with SDF cone shadows.
-- **Strippable Debug Inspector**: Built-in buffer visualization modes (`0..15`) and an opt-in non-blocking HTTP inspector on `:8001/buffers`.
+- **Strippable Debug Hooks**: Built-in buffer visualization modes (`0..15`) via `chimera.set_debug_view(...)` and strippable hooks in `chimera/debug/debug_hook.lua` for wiring up your own external debugger or UI.
 
 ---
 
@@ -77,7 +77,7 @@ end
 | [Shaders & UBO Contracts](docs/shaders_and_contracts.md) | GLSL includes, shared UBOs, sampler limits & contracts, Defold `.material` rules |
 | [Materials & Effects Guide](docs/materials_and_effects.md) | Authoring PBR Materials, Composite Materials, and Composite Effects + built-in presets |
 | [Multi-Cascade SDF & Lightfield](docs/sdf_and_lightfield.md) | Configuring SDF cascades, offline mesh baking CLI, dynamic clipmap, Lightfield fallback |
-| [Debugging & Inspector](docs/debugging.md) | Buffer visualization modes `0..15`, `:8001/buffers` HTTP inspector, shipping strip guide |
+| [Debugging & Hooks](docs/debugging.md) | Buffer visualization modes `0..15`, debug hooks API, shipping strip guide |
 
 ---
 
